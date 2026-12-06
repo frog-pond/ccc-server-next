@@ -1,5 +1,6 @@
-"""Read Cargo workspace metadata and run the shared crates' Wasm checks."""
+"""Read Cargo workspace metadata and run the Wasm and feature checks."""
 
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -24,6 +25,27 @@ def workspace_members(metadata):
 
 def wasm_exclusions(metadata):
     return metadata["metadata"]["wasm"]["exclude"]
+
+
+def exclusion_args(excluded):
+    return [arg for crate in excluded for arg in ("--exclude", crate)]
+
+
+def check_features(platform):
+    target_args = []
+    if platform == "wasm":
+        target_args = ["--target", WASM_TARGET, *exclusion_args(wasm_exclusions(workspace_metadata()))]
+    for command, options in (
+        ("check", []),
+        ("clippy", ["--all-targets"]),
+        ("test", ["--all-targets", "--no-fail-fast"]),
+    ):
+        subprocess.run(
+            ["cargo", "hack", command, "--workspace", "--feature-powerset", "--locked", "--offline",
+             *options, *target_args],
+            cwd=ROOT,
+            check=True,
+        )
 
 
 def list_test_names(executable, runner, *flags):
@@ -83,7 +105,7 @@ def test_name_differences(host, wasm):
 def check_wasm():
     metadata = workspace_metadata()
     excluded = wasm_exclusions(metadata)
-    exclusions = [arg for crate in excluded for arg in ("--exclude", crate)]
+    exclusions = exclusion_args(excluded)
     target_args = ["--target", WASM_TARGET]
     args = [*exclusions, *target_args]
     subprocess.run(
@@ -111,4 +133,10 @@ def check_wasm():
 
 
 if __name__ == "__main__":
-    check_wasm()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--features", choices=("host", "wasm"))
+    args = parser.parse_args()
+    if args.features:
+        check_features(args.features)
+    else:
+        check_wasm()

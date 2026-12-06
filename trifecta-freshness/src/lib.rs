@@ -24,7 +24,7 @@
 
 use core::{fmt, num::NonZeroU32, time::Duration};
 
-#[cfg(all(test, feature = "std"))]
+#[cfg(test)]
 mod tests;
 
 /// Why a value's freshness record could not be built.

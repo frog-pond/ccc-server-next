@@ -38,7 +38,7 @@ jobs:
           rustup default "$TOOLCHAIN"
       - uses: jdx/mise-action@9149ea85001c7435d5a66bb127d6a1b6227cb0a5 # v5
         with:
-          install: false
+          install_args: github:taiki-e/cargo-hack
       - name: Set up Wasm tests
         if: matrix.target.name == 'wasm32-unknown-unknown'
         run: |
@@ -53,9 +53,16 @@ jobs:
           MISE_OFFLINE: 'true'
           CARGO_NET_OFFLINE: 'true'
         run: mise run check:wasm
-      - name: Check builds without std
+      - name: Check shared crate feature combinations on Wasm
         if: matrix.target.name == 'wasm32-unknown-unknown'
         env:
+          MISE_OFFLINE: 'true'
+          CARGO_NET_OFFLINE: 'true'
+        run: mise run check:features:wasm
+      - name: Check workspace feature combinations on the host
+        if: matrix.target.name == 'host'
+        env:
+          MISE_OFFLINE: 'true'
           CARGO_NET_OFFLINE: 'true'
         run: mise run check:features
       - name: Build
