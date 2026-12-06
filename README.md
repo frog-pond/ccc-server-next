@@ -56,8 +56,10 @@ updated listings in [`docs/api/`](docs/api/). The listings cover workspace
 libraries with both default and all features on the host and, for libraries
 built for Wasm, on `wasm32-unknown-unknown`.
 
-`mise run check` also compiles `trifecta-freshness` for Wasm without `std`,
-with and without `jiff`.
+`mise run check` also checks, lints and tests every feature combination,
+including builds with no features. Run `mise run check:features` for the host
+workspace or `mise run check:features:wasm` for the shared crates on Wasm. The
+Wasm runs use the Node.js setup below.
 
 CI runs the host workspace and the shared crates on stable and beta. To run the
 shared checks on `wasm32-unknown-unknown` locally, make Node.js available and

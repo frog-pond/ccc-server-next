@@ -1,16 +1,34 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use wasm_bindgen_test::wasm_bindgen_test;
 
 use super::*;
 
-type TestEntry = Entry<SystemTime, &'static str>;
+#[cfg(feature = "std")]
+type TestTime = std::time::SystemTime;
+#[cfg(not(feature = "std"))]
+type TestTime = Duration;
 
-fn at(seconds: u64) -> SystemTime {
-	UNIX_EPOCH + Duration::from_secs(seconds)
+#[cfg(not(feature = "std"))]
+impl Timestamp for Duration {
+	fn saturating_add_duration(self, duration: Duration) -> Self {
+		self.saturating_add(duration)
+	}
+
+	fn checked_duration_since(self, earlier: Self) -> Option<Duration> {
+		self.checked_sub(earlier)
+	}
 }
 
-fn policy() -> FreshnessPolicy<SystemTime> {
+type TestEntry = Entry<TestTime, &'static str>;
+
+fn at(seconds: u64) -> TestTime {
+	#[cfg(feature = "std")]
+	let epoch = std::time::UNIX_EPOCH;
+	#[cfg(not(feature = "std"))]
+	let epoch = Duration::ZERO;
+	epoch + Duration::from_secs(seconds)
+}
+
+fn policy() -> FreshnessPolicy<TestTime> {
 	FreshnessPolicy {
 		fresh_for: Duration::from_hours(1),
 		stale_window: Duration::from_hours(24),
@@ -20,7 +38,7 @@ fn policy() -> FreshnessPolicy<SystemTime> {
 	}
 }
 
-fn cached(policy: &FreshnessPolicy<SystemTime>, started_at: SystemTime) -> TestEntry {
+fn cached(policy: &FreshnessPolicy<TestTime>, started_at: TestTime) -> TestEntry {
 	Entry {
 		last_read: started_at,
 		cached: Some(CachedValueMetadata {
@@ -32,7 +50,7 @@ fn cached(policy: &FreshnessPolicy<SystemTime>, started_at: SystemTime) -> TestE
 	}
 }
 
-fn fail(entry: &mut TestEntry, now: SystemTime) {
+fn fail(entry: &mut TestEntry, now: TestTime) {
 	let previous = entry.failure.map(|failure| failure.consecutive_failures);
 	entry.failure = Some(failure_after(now, previous, "boom", Duration::ZERO));
 }
@@ -230,7 +248,7 @@ fn each_consecutive_failure_doubles_backoff_until_the_cap() {
 	);
 }
 
-fn period_policy() -> FreshnessPolicy<SystemTime> {
+fn period_policy() -> FreshnessPolicy<TestTime> {
 	FreshnessPolicy {
 		period_end: Some(|started| started + Duration::from_secs(60)),
 		..policy()
@@ -369,6 +387,7 @@ fn refresh_lead_uses_effective_lifetime_and_is_ignored_at_or_above_it() {
 	}
 }
 
+#[cfg(feature = "std")]
 #[wasm_bindgen_test(unsupported = test)]
 fn a_saturated_hint_does_not_make_refresh_eligible() {
 	let policy = FreshnessPolicy {

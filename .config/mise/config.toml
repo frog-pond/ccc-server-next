@@ -5,6 +5,7 @@ _.file = '.env'
 "npm:wrangler" = "4.166.0"
 "cargo:worker-build" = "0.9.0"
 "aqua:EmbarkStudios/cargo-deny" = "0.22.0"
+"github:taiki-e/cargo-hack" = "0.6.45"
 "cargo:cargo-public-api" = "0.52.0"
 "github:wasm-bindgen/wasm-bindgen" = "0.2.127"
 
@@ -12,7 +13,7 @@ _.file = '.env'
 run = "cargo build"
 
 [tasks.check]
-depends = ["clippy", "fmt-check", "test", "test:doc", "test:tools", "doc", "check:dependencies", "check:api", "check:features"]
+depends = ["clippy", "fmt-check", "test", "test:doc", "test:tools", "doc", "check:dependencies", "check:api", "check:features", "check:features:wasm"]
 
 [tasks."check:wasm"]
 description = "Build, lint, check documentation and test the shared crates on Wasm"
@@ -26,11 +27,12 @@ env = { RUSTDOCFLAGS = "-D warnings" }
 run = "cargo deny --all-features --locked check bans"
 
 [tasks."check:features"]
-description = "Compile trifecta-freshness for wasm32 without std, with and without jiff"
-run = [
-  "cargo check -p trifecta-freshness --locked --no-default-features --target wasm32-unknown-unknown",
-  "cargo check -p trifecta-freshness --locked --no-default-features --features jiff --target wasm32-unknown-unknown",
-]
+description = "Check, lint and test every feature combination on the host"
+run = "python3 -B tools/workspace.py --features host"
+
+[tasks."check:features:wasm"]
+description = "Check, lint and test every feature combination of the shared crates on Wasm"
+run = "python3 -B tools/workspace.py --features wasm"
 
 [tasks."check:api"]
 description = "Check committed public API listings"
