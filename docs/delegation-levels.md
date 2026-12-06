@@ -14,7 +14,7 @@ The scale follows the common five levels of delegation, from "do exactly what I 
 | 4 | Act, stop before merge | Start workers, answer their questions from `AGENTS.md`, the review rules and the issues, act on review findings, and split an approved issue into pieces. | Every merge | A summary at the end point, with "Decisions I made" |
 | 5 | Act and report | Everything in level 4. Also merge pull requests into `rearchitecture`, bottom of the stack first, and close the issues whose "Done when" is met. | The end point | A summary at the end point, with "Decisions I made" |
 
-At level 5 a pull request merges only when its checks pass and its review covers its head. A pull request that got the thorough review also needs the maintainer's approval on GitHub, so at level 5 the driver merges it once the maintainer has approved it.
+At level 5 a pull request merges only when it is ready to merge, as `drive-rearchitecture` defines it under "Merging". A pull request that got the thorough review also needs the maintainer's approval on GitHub, so at level 5 the driver merges it once the maintainer has approved it.
 
 ## Escalated at every level
 
