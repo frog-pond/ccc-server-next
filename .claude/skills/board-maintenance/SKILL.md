@@ -18,7 +18,7 @@ The board shows each issue under #424 with a Status (Backlog, Ready, In progress
 ## The moves it makes
 
 - **Ready**: an open issue that has not been started and that `tools/board` marks ready. An issue marked Ready that is blocked again goes back to **Backlog**.
-- **In progress** while the issue's own pull request is a draft, **In review** once it is not.
+- **In progress** while the issue's own pull request is a draft, **In review** once it is not. A pull request stays a draft until it is ready to merge, so **In review** means it is waiting for the maintainer.
 - **Done** once the issue is closed.
 - A parent issue (one with sub-issues) is **In progress** once any sub-issue has started or finished, and **Backlog** before that. It is never Ready: its sub-issues are the work.
 - An issue under #424 that is missing from the board is added.

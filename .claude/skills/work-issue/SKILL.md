@@ -37,7 +37,7 @@ If you are returning to an issue, use its existing worktree. If the issue has a 
 - Push the branch. If it already has a pull request, update that pull request. Otherwise, open a draft against the branch you branched from. Never open one against `main`.
 - For a new pull request, fill in the template. Say `Part of #N` for the issue. A merge into `rearchitecture` does not close an issue by itself, so do not rely on `Closes`.
 - If the work adds or changes types, push the types and signatures first and get them reviewed in the draft before writing the bodies (`design-types`). Add the bodies to the same pull request.
-- When the work is complete, mark the pull request ready for review, set the issue's status to "In review" (`tools/board status <N> "In review"`), and report in the issue's session. The driver arranges the review, because a worker cannot start other agents. When findings come back to you, fix them and say in your report what changed since the reviewed commit.
+- When the work is complete, leave the pull request a draft and report in the issue's session. A pull request stays a draft until it is ready for the maintainer to merge, and the driver is the one who marks it ready. The driver arranges the review, because a worker cannot start other agents. When findings come back to you, fix them and say in your report what changed since the reviewed commit.
 - Do not merge it yourself.
 
 ## 5. If you stop before finishing

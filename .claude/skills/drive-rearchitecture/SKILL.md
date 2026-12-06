@@ -40,8 +40,9 @@ At level 4 or 5, use the same format for the summary at the end point. Include "
    - checks failing: send the failure to the issue's worker session, using the follow-up request below;
    - not yet reviewed at its current head: run `arch-review`. Workers do not review their own work. A pull request's review is the "Review" section of its description, naming the commit it covers; GitHub's review decision is separate and is the maintainer's;
    - findings outstanding: send them to the issue's worker session;
-   - a draft: leave it, unless its types are waiting for review;
    - reviewed at its current head and passing: it is ready to merge (see "Merging").
+
+   Every pull request is a draft until it is ready to merge, so a draft is tended like any other.
 3. **Start what is ready.** An issue is ready when `tools/board` marks it (→) and prints a base for it. The board's help text is the only definition of ready. Among those issues, skip any with a worker session you are already tracking or a handoff the maintainer has yet to run. This applies even while the board still marks the issue ready. Start at most three at once, and never two that touch the same crate's public types. Among ready issues, take higher Priority first (Urgent, then High, then Medium, then Low), and within the same priority, what unblocks the most other issues. An issue with no Priority comes after Low; list it for the maintainer, as `board-maintenance` says.
 4. **Hand over.** Start a top-level session for each issue, named for the issue and in its own worktree (`docs/agent-hosts.md`). Give it the request below and record the session as soon as the host accepts the launch, even if it is queued. If your host cannot start the session, give the maintainer the exact command and request to run. Record the handoff as pending until the session starts. Share the session link and keep its thread ID, or record the session name and ID where available, so the maintainer can open it and talk to the worker directly. Use that same session for follow-ups on the issue.
 5. **Record.** Set statuses on the board, and follow `board-maintenance` again after pull requests open or merge. If you learned something later workers need, put it in the documentation or in your requests to them. Something that changes what an issue asks goes to the maintainer.
@@ -78,7 +79,9 @@ Add nothing about how to do the work. If the issue is not enough to work from, f
 
 ## Merging
 
-- Merge from the bottom of the stack upward, only when checks pass and the review is current: its "Review" section names the commit reviewed and accounts for every commit after it (see `arch-review`). A draft is never merged.
+- A pull request is ready to merge when its checks pass, its review is current, its findings are fixed and its review threads resolved, it has no conflicts, and nothing it depends on is still open. A review is current when its "Review" section names the commit reviewed and accounts for every commit after it (see `arch-review`).
+- Mark a pull request ready for review (`gh pr ready <P>`) only when it is ready to merge. The maintainer reads a pull request that is not a draft as one they can merge. If it gains findings, a conflict or a dependency, make it a draft again (`gh pr ready <P> --undo`). A draft is never merged.
+- Merge from the bottom of the stack upward.
 - A change that got the thorough review also needs the maintainer's approval on GitHub before it merges. The maintainer reviews types and structure in person.
 - Below level 5, do not merge: queue what is ready to merge and tell the maintainer. At level 5, the maintainer's grant is permission to merge what is ready within its scope; `AGENTS.md`'s "merging asks the maintainer" is met by the grant. The host may still ask the maintainer to confirm a merge; that is the host's check and does not change your level.
 - After a merge, close the issue if every "Done when" item is met, and set it to "Done". Add the pull request's number to the parent issue where it lists the change.
