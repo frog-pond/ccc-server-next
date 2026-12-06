@@ -72,6 +72,7 @@ Add nothing about how to do the work. If the issue is not enough to work from, f
 ## The stack
 
 - Foundation work is a stack of pull requests: each is based on the branch before it, and the bottom one is based on `rearchitecture`.
+- An issue that waits on another starts only once the other's pull request is ready to merge, and so no longer a draft (`tools/board` checks this). Work is not built on types still under review.
 - Routes are not stacked on each other. Each branches from the base the board prints for it.
 - Nothing pushed is rewritten. When a lower branch gains commits, you merge it into each branch above it, bottom to top, and push, or send a worker to. No rebase, no force-push.
 - Merge pull requests with a merge commit, not a squash, so the branches above already contain the merged commits. The repository deletes a branch when its pull request merges, and GitHub then points the pull requests that were based on it at `rearchitecture`. Check that it did.
