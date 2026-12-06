@@ -21,7 +21,7 @@ The reference keeps moving. `docs/reference/` describes it at the commit in `doc
    - **Upstream change**: a host, request or quirk. Update `upstreams.md`.
    - **Configuration, tests and fixtures**: `wrangler.jsonc`, a renamed fixture, a changed test. Update whatever in the extracts cites them.
    - **No effect on the contract**: refactors, tooling. Say so in one line.
-4. Update the extracts with `file:line` citations at the new commit. Re-check every citation into a reference file that changed, whether or not the text around the citation changed: line numbers move.
+4. Update the extracts with `file:line` citations at the new commit. Re-check every citation into a reference file that changed, whether or not the text around the citation changed: line numbers move. Update `examples` when path or query inputs change, `volatile_json_fields` when clock-dependent response fields change, and `max_age_from_request_time` when a route changes whether max-age depends on request time.
 5. Re-copy changed fixtures from the new commit as [the fixture README](../../../fixtures/ccc-server/README.md) describes. Update paths in the generator, fixture README and affected Rust tests if the reference moves a file.
 6. Write the new commit to `docs/reference/REFERENCE_COMMIT`, then re-run each case in `tools/reference-fixture.mjs` with `tools/reference-fixture <case>`. Review the expected-output diffs and commit the regenerated files under `fixtures/ccc-server/generated/` with the pin.
 7. Report to the user:

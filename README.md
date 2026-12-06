@@ -106,3 +106,22 @@ to the server by the operating system when the configuration uses port 0.
 docker build --tag ccc-native .
 docker run --rm --publish 8080:8080 ccc-native
 ```
+
+## Compare two servers
+
+Pass the candidate base first and the reference base second. Match the base
+paths to the addresses you want to compare. An origin selects host routes,
+a base ending in `/edu.stolaf/` or `/edu.carleton/` selects campus routes,
+and a base ending in `/v1/` selects legacy routes. On localhost, use
+`/edu.stolaf/v1/` or `/edu.carleton/v1/` to select a legacy campus.
+
+```sh
+mise run e2e -- http://127.0.0.1:8080/ http://127.0.0.1:8080/ /ping
+```
+
+The optional last argument selects an inventory ID or path. Without it the
+runner sends every comparable GET in that scope. Both URLs may be the same to
+check how a server's responses vary between requests. The runner reports
+matching error responses separately and exits with failure if requests fail
+or responses differ. Invocations against a deployed Worker can contact live
+upstreams.

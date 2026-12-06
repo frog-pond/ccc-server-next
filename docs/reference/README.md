@@ -5,7 +5,7 @@ Facts extracted from the reference implementation, [frog-pond/ccc-server](https:
 | File | What it holds |
 |---|---|
 | `REFERENCE_COMMIT` | The reference commit these extracts describe. |
-| `routes.toml` | Every route the Worker serves, per campus: its sources, upstream hosts, shape functions, failure contract, tests and fixtures. One row is one unit of porting work. |
+| `routes.toml` | Every route the Worker serves, per campus: its sources, upstream hosts, shape functions, failure contract, tests and fixtures. One row is one unit of porting work. For e2e, `examples` supplies path and query values, `volatile_json_fields` selects response values that vary between requests, and `max_age_from_request_time` marks routes with a time-dependent max-age. |
 | `cache-semantics.md` | The exact behaviour of the Worker's source cache: freshness, background refresh, backoff, epochs, conditional requests and the client-facing HTTP layer. This is the specification for the freshness crate. |
 | `upstreams.md` | Every upstream service: hosts, request shape, authentication, quirks, and an index of the shape modules. |
 
