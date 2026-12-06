@@ -56,11 +56,13 @@ jobs:
       - name: Check shared crate feature combinations on Wasm
         if: matrix.target.name == 'wasm32-unknown-unknown'
         env:
+          MISE_OFFLINE: 'true'
           CARGO_NET_OFFLINE: 'true'
         run: mise run check:features:wasm
       - name: Check workspace feature combinations on the host
         if: matrix.target.name == 'host'
         env:
+          MISE_OFFLINE: 'true'
           CARGO_NET_OFFLINE: 'true'
         run: mise run check:features
       - name: Build

@@ -38,7 +38,7 @@ def check_features(platform):
     for command, options in (
         ("check", []),
         ("clippy", ["--all-targets"]),
-        ("test", ["--no-fail-fast"]),
+        ("test", ["--all-targets", "--no-fail-fast"]),
     ):
         subprocess.run(
             ["cargo", "hack", command, "--workspace", "--feature-powerset", "--locked", "--offline",

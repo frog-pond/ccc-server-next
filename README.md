@@ -38,7 +38,7 @@ rustup target add wasm32-unknown-unknown
 mise install               # download the pinned tools
 mise run setup:api         # install the pinned nightly and its Wasm target for API listings
 cargo fetch --locked --target host-tuple --target wasm32-unknown-unknown
-mise run check             # run the host and repository checks
+mise run check             # run repository checks and host and Wasm tests (see Node.js setup below)
 mise run board             # the state of every issue under #424
 mise run reference:drift   # what changed in the reference since the recorded commit
 ```
