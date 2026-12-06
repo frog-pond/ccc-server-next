@@ -1,5 +1,11 @@
 //! Compares responses from the candidate server and reference servers.
 
+#[expect(
+	dead_code,
+	reason = "the inventory types are under review before wiring up the runner"
+)]
+mod comparison;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use reqwest::{

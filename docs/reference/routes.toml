@@ -27,6 +27,13 @@
 #   /<campus>/v1/... on any host and at /v1/... on that campus's Node-era hosts
 #   (first host label stolaf | xn--0s9h -> edu.stolaf, carleton | xn--vo8h ->
 #   edu.carleton). fromLegacyPath also accepts the plain "/v1" + path spelling.
+# - `examples` gives request inputs from the pinned Worker tests or accepted
+#   values from the route's code. Each example supplies all named path
+#   segments and may supply query values. If omitted on a literal path, the
+#   example uses the route's default query.
+# - `volatile_json_fields` names top-level response fields that reflect cache
+#   state or refresh time. `max_age_counts_down` marks routes whose max-age
+#   can count down until midnight.
 # - `tests` includes workers/test/route-listing.test.ts for every path that
 #   campusPaths() lists (it asserts each is not a 404).
 # - Cross-cutting behaviour not repeated per row:
@@ -170,6 +177,17 @@ path = "/food/menu/:cafeId"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+  { path = { cafeId = "261" }, query = { days = "5" } },
+]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -190,6 +208,16 @@ path = "/food/cafe/:cafeId"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -210,6 +238,16 @@ path = "/bonapp/:cafeId"
 methods = ["GET"]
 kind = "ops"
 query = ["full"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+]
+volatile_json_fields = ["state", "fetchedAt"]
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = []
@@ -230,6 +268,7 @@ path = "/food/named/menu/stav-hall"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -250,6 +289,7 @@ path = "/food/named/cafe/stav-hall"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -270,6 +310,7 @@ path = "/food/named/menu/the-cage"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -290,6 +331,7 @@ path = "/food/named/cafe/the-cage"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -310,6 +352,7 @@ path = "/food/named/menu/kings-room"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -330,6 +373,7 @@ path = "/food/named/cafe/kings-room"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -350,6 +394,7 @@ path = "/food/named/menu/the-cave"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -370,6 +415,7 @@ path = "/food/named/cafe/the-cave"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -390,6 +436,7 @@ path = "/food/named/menu/burton"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -410,6 +457,7 @@ path = "/food/named/cafe/burton"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -430,6 +478,7 @@ path = "/food/named/menu/ldc"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -450,6 +499,7 @@ path = "/food/named/cafe/ldc"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -470,6 +520,7 @@ path = "/food/named/menu/sayles"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -490,6 +541,7 @@ path = "/food/named/cafe/sayles"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -510,6 +562,7 @@ path = "/food/named/menu/weitz"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -530,6 +583,7 @@ path = "/food/named/cafe/weitz"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -550,6 +604,7 @@ path = "/food/named/menu/schulze"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -570,6 +625,7 @@ path = "/food/named/cafe/schulze"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -750,6 +806,14 @@ path = "/news/mess/wp/v2/:resource"
 methods = ["GET"]
 kind = "passthrough"
 query = ["per_page", "page", "_embed", "_fields", "categories", "include", "staff_name", "staff_year", "hide_empty", "slug"]
+examples = [
+  { path = { resource = "posts" }, query = { per_page = "1" } },
+  { path = { resource = "categories" }, query = { per_page = "1" } },
+  { path = { resource = "media" }, query = { per_page = "1" } },
+  { path = { resource = "staff_profile" }, query = { per_page = "1" } },
+  { path = { resource = "staff_year" }, query = { per_page = "1" } },
+  { path = { resource = "pages" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["olafmessenger.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable", "source/ccci-stolaf-college/v1/mess-shape.ts#paginationLinks"]
@@ -770,6 +834,9 @@ path = "/news/mess/wp/v2/:resource/:id"
 methods = ["GET"]
 kind = "passthrough"
 query = ["_embed", "_fields"]
+examples = [
+  { path = { resource = "posts", id = "36238" }, query = { _embed = "true" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["olafmessenger.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable"]
@@ -790,6 +857,14 @@ path = "/news/carletonian/wp/v2/:resource"
 methods = ["GET"]
 kind = "passthrough"
 query = ["per_page", "page", "_embed", "_fields", "categories", "include", "staff_name", "staff_year", "hide_empty", "slug"]
+examples = [
+  { path = { resource = "posts" }, query = { per_page = "1" } },
+  { path = { resource = "categories" }, query = { per_page = "1" } },
+  { path = { resource = "media" }, query = { per_page = "1" } },
+  { path = { resource = "staff_profile" }, query = { per_page = "1" } },
+  { path = { resource = "staff_year" }, query = { per_page = "1" } },
+  { path = { resource = "pages" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["thecarletonian.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable", "source/ccci-stolaf-college/v1/mess-shape.ts#paginationLinks"]
@@ -810,6 +885,9 @@ path = "/news/carletonian/wp/v2/:resource/:id"
 methods = ["GET"]
 kind = "passthrough"
 query = ["_embed", "_fields"]
+examples = [
+  { path = { resource = "posts", id = "36238" }, query = { _embed = "true" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["thecarletonian.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable"]
@@ -1670,6 +1748,7 @@ path = "/spaces/hours"
 methods = ["GET"]
 kind = "source"
 query = ["breaks"]
+max_age_counts_down = true
 sources = ["schedules"]
 upstream_hosts = ["stolaf.dev"]
 shape = ["source/schedules/resolve.ts#resolveScheduleResponses", "source/schedules/publications.ts#publicationData", "source/schedules/active.ts#hoursAt"]
@@ -1710,6 +1789,9 @@ path = "/images/:group/:name"
 methods = ["GET"]
 kind = "redirect"
 query = []
+examples = [
+  { path = { group = "spaces", name = "the-cage.webp" } },
+]
 sources = []
 upstream_hosts = []
 shape = ["source/ccc-lib/images-shape.ts#isPublishedImage", "source/ccc-lib/images-shape.ts#imageUrl"]
@@ -1730,6 +1812,7 @@ path = "/student-work/postings"
 methods = ["GET"]
 kind = "board"
 query = ["area", "unit", "level", "term", "posted_since", "q", "title", "sort"]
+volatile_json_fields = ["updatedAt"]
 sources = ["StudentWorkDO", "student-work-areas"]
 upstream_hosts = ["fa-ewur-saasfaprod1.fa.ocs.oraclecloud.com", "stolaf.dev"]
 shape = ["source/student-work/oracle-shape.ts#boardPostings", "workers/src/student-work-shape.ts#listingOf", "workers/src/student-work-shape.ts#parseFilters"]
@@ -1750,6 +1833,9 @@ path = "/student-work/postings/:id"
 methods = ["GET"]
 kind = "board"
 query = []
+examples = [
+  { path = { id = "2841" } },
+]
 sources = ["StudentWorkDO", "student-work-areas"]
 upstream_hosts = ["fa-ewur-saasfaprod1.fa.ocs.oraclecloud.com", "stolaf.dev"]
 shape = ["source/student-work/oracle-shape.ts#oracleDetail", "workers/src/student-work-shape.ts#postingDetail", "source/student-work/unit-number.ts#unitNumberOfDescription"]
@@ -1830,6 +1916,9 @@ path = "/orgs/uri/:uri"
 methods = ["GET"]
 kind = "board"
 query = []
+examples = [
+  { path = { uri = "chess-club" } },
+]
 sources = ["StudentOrgsDO"]
 upstream_hosts = ["api.presence.io"]
 shape = ["source/student-orgs/presence-shape.ts#orgDetail", "source/student-orgs/portal.ts#portalFields"]
@@ -1910,6 +1999,17 @@ path = "/food/menu/:cafeId"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+  { path = { cafeId = "35" }, query = { days = "5" } },
+]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -1930,6 +2030,16 @@ path = "/food/cafe/:cafeId"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -1950,6 +2060,16 @@ path = "/bonapp/:cafeId"
 methods = ["GET"]
 kind = "ops"
 query = ["full"]
+examples = [
+  { path = { cafeId = "261" } },
+  { path = { cafeId = "262" } },
+  { path = { cafeId = "263" } },
+  { path = { cafeId = "35" } },
+  { path = { cafeId = "36" } },
+  { path = { cafeId = "34" } },
+  { path = { cafeId = "458" } },
+]
+volatile_json_fields = ["state", "fetchedAt"]
 sources = ["bonapp-page"]
 upstream_hosts = ["*.cafebonappetit.com"]
 shape = []
@@ -1970,6 +2090,7 @@ path = "/food/named/menu/stav-hall"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -1990,6 +2111,7 @@ path = "/food/named/cafe/stav-hall"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2010,6 +2132,7 @@ path = "/food/named/menu/the-cage"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2030,6 +2153,7 @@ path = "/food/named/cafe/the-cage"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2050,6 +2174,7 @@ path = "/food/named/menu/kings-room"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2070,6 +2195,7 @@ path = "/food/named/cafe/kings-room"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2090,6 +2216,7 @@ path = "/food/named/menu/the-cave"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2110,6 +2237,7 @@ path = "/food/named/cafe/the-cave"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["stolaf.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2130,6 +2258,7 @@ path = "/food/named/menu/burton"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2150,6 +2279,7 @@ path = "/food/named/cafe/burton"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2170,6 +2300,7 @@ path = "/food/named/menu/ldc"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2190,6 +2321,7 @@ path = "/food/named/cafe/ldc"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2210,6 +2342,7 @@ path = "/food/named/menu/sayles"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2230,6 +2363,7 @@ path = "/food/named/cafe/sayles"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2250,6 +2384,7 @@ path = "/food/named/menu/weitz"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2270,6 +2405,7 @@ path = "/food/named/cafe/weitz"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2290,6 +2426,7 @@ path = "/food/named/menu/schulze"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#menuFromPages", "source/menus-bonapp/shape.ts#menuFrom", "source/menus-bonapp/shape.ts#CafeMenuIsClosed", "source/menus-bonapp/shape.ts#CafeMenuWithError", "source/menus-bonapp/shape.ts#menuDates", "source/menus-bonapp/shape.ts#cafeUrlForDate", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2310,6 +2447,7 @@ path = "/food/named/cafe/schulze"
 methods = ["GET"]
 kind = "source"
 query = ["days"]
+max_age_counts_down = true
 sources = ["bonapp-page"]
 upstream_hosts = ["carleton.cafebonappetit.com"]
 shape = ["source/menus-bonapp/shape.ts#cafeFrom", "source/menus-bonapp/shape.ts#CustomCafe", "workers/src/sources/bonapp.ts#parseBonappPage"]
@@ -2470,6 +2608,14 @@ path = "/news/mess/wp/v2/:resource"
 methods = ["GET"]
 kind = "passthrough"
 query = ["per_page", "page", "_embed", "_fields", "categories", "include", "staff_name", "staff_year", "hide_empty", "slug"]
+examples = [
+  { path = { resource = "posts" }, query = { per_page = "1" } },
+  { path = { resource = "categories" }, query = { per_page = "1" } },
+  { path = { resource = "media" }, query = { per_page = "1" } },
+  { path = { resource = "staff_profile" }, query = { per_page = "1" } },
+  { path = { resource = "staff_year" }, query = { per_page = "1" } },
+  { path = { resource = "pages" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["olafmessenger.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable", "source/ccci-stolaf-college/v1/mess-shape.ts#paginationLinks"]
@@ -2490,6 +2636,9 @@ path = "/news/mess/wp/v2/:resource/:id"
 methods = ["GET"]
 kind = "passthrough"
 query = ["_embed", "_fields"]
+examples = [
+  { path = { resource = "posts", id = "36238" }, query = { _embed = "true" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["olafmessenger.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable"]
@@ -2510,6 +2659,14 @@ path = "/news/carletonian/wp/v2/:resource"
 methods = ["GET"]
 kind = "passthrough"
 query = ["per_page", "page", "_embed", "_fields", "categories", "include", "staff_name", "staff_year", "hide_empty", "slug"]
+examples = [
+  { path = { resource = "posts" }, query = { per_page = "1" } },
+  { path = { resource = "categories" }, query = { per_page = "1" } },
+  { path = { resource = "media" }, query = { per_page = "1" } },
+  { path = { resource = "staff_profile" }, query = { per_page = "1" } },
+  { path = { resource = "staff_year" }, query = { per_page = "1" } },
+  { path = { resource = "pages" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["thecarletonian.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable", "source/ccci-stolaf-college/v1/mess-shape.ts#paginationLinks"]
@@ -2530,6 +2687,9 @@ path = "/news/carletonian/wp/v2/:resource/:id"
 methods = ["GET"]
 kind = "passthrough"
 query = ["_embed", "_fields"]
+examples = [
+  { path = { resource = "posts", id = "36238" }, query = { _embed = "true" } },
+]
 sources = ["wordpress-api"]
 upstream_hosts = ["thecarletonian.com"]
 shape = ["source/ccci-stolaf-college/v1/mess-shape.ts#rulesFor", "source/ccci-stolaf-college/v1/mess-shape.ts#canonicalKey", "source/ccci-stolaf-college/v1/mess-shape.ts#isPassable"]
@@ -3030,6 +3190,9 @@ path = "/convos/upcoming/:id"
 methods = ["GET"]
 kind = "source"
 query = []
+examples = [
+  { path = { id = "ut10" } },
+]
 sources = ["convo-detail"]
 upstream_hosts = ["www.carleton.edu"]
 shape = ["source/ccci-carleton-college/v1/convos-shape.ts#upcomingFrom"]
@@ -3090,6 +3253,9 @@ path = "/images/:group/:name"
 methods = ["GET"]
 kind = "redirect"
 query = []
+examples = [
+  { path = { group = "spaces", name = "the-cage.webp" } },
+]
 sources = []
 upstream_hosts = []
 shape = ["source/ccc-lib/images-shape.ts#isPublishedImage", "source/ccc-lib/images-shape.ts#imageUrl"]
@@ -3110,6 +3276,7 @@ path = "/student-work/postings"
 methods = ["GET"]
 kind = "board"
 query = ["when", "off_campus", "posted_since", "q", "title", "sort"]
+volatile_json_fields = ["updatedAt"]
 sources = ["StudentWorkDO"]
 upstream_hosts = ["www.carleton.edu"]
 shape = ["source/student-work/carleton-shape.ts#carletonPosting", "workers/src/carleton-board.ts#listCarleton", "workers/src/carleton-student-work.ts#parseCarletonFilters"]
@@ -3130,6 +3297,9 @@ path = "/student-work/postings/:id"
 methods = ["GET"]
 kind = "board"
 query = []
+examples = [
+  { path = { id = "4063" } },
+]
 sources = ["StudentWorkDO"]
 upstream_hosts = ["www.carleton.edu"]
 shape = ["source/student-work/carleton-shape.ts#carletonPosting", "workers/src/carleton-board.ts#oneCarleton"]
