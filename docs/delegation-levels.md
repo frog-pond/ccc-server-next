@@ -14,7 +14,7 @@ The scale follows the common five levels of delegation, from "do exactly what I 
 | 4 | Act, stop before merge | Start workers, answer their questions from `AGENTS.md`, the review rules and the issues, act on review findings, and split an approved issue into pieces. | Every merge | A summary at the end point, with "Decisions I made" |
 | 5 | Act and report | Everything in level 4. Also merge pull requests into `rearchitecture`, bottom of the stack first, and close the issues whose "Done when" is met. | The end point | A summary at the end point, with "Decisions I made" |
 
-At level 5 a pull request merges only when its checks pass and its review covers its head. A pull request that got the thorough review also needs the maintainer's approval on GitHub, so at level 5 the driver merges it once the maintainer has approved it.
+At level 5 a pull request merges only when it is ready to merge, as `drive-rearchitecture` defines it under "Merging". A pull request that got the thorough review also needs the maintainer's approval on GitHub, so at level 5 the driver merges it once the maintainer has approved it.
 
 ## Escalated at every level
 
@@ -64,5 +64,7 @@ An end point never raises the level. If the two disagree, the driver says so and
 ## Recording
 
 A grant is given in the driver's session (in T3 Code, its thread) and stays there. The driver states it back in one line: the level, the issues it covers, the end point, and any escalations beyond the fixed list.
+
+At levels 4 and 5, the summary at the end point is the driver's final handoff, in the format `drive-rearchitecture` gives, with one self-contained line per issue and pull request.
 
 A grant covers the session it was given in. A new driver session asks again, unless the maintainer points it to the session that holds a grant still in force. The driver's last message in each session lists the level of each piece of work in flight. When the maintainer changes a level, the driver states the new grant the same way.
