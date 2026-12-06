@@ -1,19 +1,10 @@
-//! Runs a prepared request through retrieval, response adaptation, and conversion.
+//! Runs a prepared request through an upstream fetch and domain conversion.
 //!
-//! Application setup assembles compatible stages into a [`pipeline::Handle`].
-//! During a request, [`operation::Operation`] uses that handle to produce a
-//! domain value and report how it was obtained. The application owns request
-//! preparation, authorization, and presentation.
+//! The application assembles a client, a source and a transform with
+//! [`uncached::Pipeline`]. During a request it invokes the resulting
+//! [`operation::Operation`], which returns a value with the facts about how it
+//! was produced.
 
-#![allow(
-	clippy::todo,
-	dead_code,
-	unused_variables,
-	reason = "The types review draft declares the API before its implementation (rubric E3)"
-)]
-
-pub mod body;
-pub mod future;
 pub mod operation;
 pub mod pipeline;
 pub mod source;

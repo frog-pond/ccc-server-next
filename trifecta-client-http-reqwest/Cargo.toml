@@ -1,5 +1,5 @@
 [package]
-name = "trifecta-reqwest"
+name = "trifecta-client-http-reqwest"
 version = "0.1.0"
 publish = false
 edition.workspace = true
@@ -10,5 +10,7 @@ rust-version.workspace = true
 workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bytes.workspace = true
+http.workspace = true
 reqwest.workspace = true
-trifecta = { path = "../trifecta" }
+trifecta-client = { path = "../trifecta-client" }

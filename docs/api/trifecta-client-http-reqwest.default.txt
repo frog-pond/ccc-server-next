@@ -1,0 +1,119 @@
+pub mod trifecta_client_http_reqwest
+pub enum trifecta_client_http_reqwest::Error
+pub trifecta_client_http_reqwest::Error::ReadBody(trifecta_client_http_reqwest::Cause)
+pub trifecta_client_http_reqwest::Error::Send(trifecta_client_http_reqwest::Cause)
+impl core::error::Error for trifecta_client_http_reqwest::Error
+pub fn trifecta_client_http_reqwest::Error::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for trifecta_client_http_reqwest::Error
+pub fn trifecta_client_http_reqwest::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for trifecta_client_http_reqwest::Error
+pub fn trifecta_client_http_reqwest::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for trifecta_client_http_reqwest::Error
+impl core::marker::Freeze for trifecta_client_http_reqwest::Error
+impl core::marker::Move for trifecta_client_http_reqwest::Error
+impl core::marker::Send for trifecta_client_http_reqwest::Error
+impl core::marker::Sync for trifecta_client_http_reqwest::Error
+impl core::marker::Unpin for trifecta_client_http_reqwest::Error
+impl core::marker::UnsafeUnpin for trifecta_client_http_reqwest::Error
+impl !core::panic::unwind_safe::RefUnwindSafe for trifecta_client_http_reqwest::Error
+impl !core::panic::unwind_safe::UnwindSafe for trifecta_client_http_reqwest::Error
+impl<T, U> core::convert::Into<U> for trifecta_client_http_reqwest::Error where U: core::convert::From<T>
+pub fn trifecta_client_http_reqwest::Error::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_http_reqwest::Error where U: core::convert::Into<T>
+pub type trifecta_client_http_reqwest::Error::Error = never
+pub fn trifecta_client_http_reqwest::Error::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_http_reqwest::Error where U: core::convert::TryFrom<T>
+pub type trifecta_client_http_reqwest::Error::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_http_reqwest::Error::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for trifecta_client_http_reqwest::Error where T: core::fmt::Display + ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Error::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for trifecta_client_http_reqwest::Error where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Error::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_http_reqwest::Error where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Error::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_http_reqwest::Error where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Error::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_http_reqwest::Error
+pub fn trifecta_client_http_reqwest::Error::from(T) -> T
+impl<T> tower_http::follow_redirect::policy::PolicyExt for trifecta_client_http_reqwest::Error where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Error::and<P, B, E>(self, P) -> tower_http::follow_redirect::policy::and::And<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+pub fn trifecta_client_http_reqwest::Error::or<P, B, E>(self, P) -> tower_http::follow_redirect::policy::or::Or<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+impl<T> tracing::instrument::Instrument for trifecta_client_http_reqwest::Error
+impl<T> tracing::instrument::WithSubscriber for trifecta_client_http_reqwest::Error
+impl<T> trifecta_client::MaybeSend for trifecta_client_http_reqwest::Error where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_http_reqwest::Error where T: core::marker::Sync + ?core::marker::Sized
+pub struct trifecta_client_http_reqwest::Cause(_)
+impl core::fmt::Debug for trifecta_client_http_reqwest::Cause
+pub fn trifecta_client_http_reqwest::Cause::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for trifecta_client_http_reqwest::Cause
+impl core::marker::Freeze for trifecta_client_http_reqwest::Cause
+impl core::marker::Move for trifecta_client_http_reqwest::Cause
+impl core::marker::Send for trifecta_client_http_reqwest::Cause
+impl core::marker::Sync for trifecta_client_http_reqwest::Cause
+impl core::marker::Unpin for trifecta_client_http_reqwest::Cause
+impl core::marker::UnsafeUnpin for trifecta_client_http_reqwest::Cause
+impl !core::panic::unwind_safe::RefUnwindSafe for trifecta_client_http_reqwest::Cause
+impl !core::panic::unwind_safe::UnwindSafe for trifecta_client_http_reqwest::Cause
+impl<T, U> core::convert::Into<U> for trifecta_client_http_reqwest::Cause where U: core::convert::From<T>
+pub fn trifecta_client_http_reqwest::Cause::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_http_reqwest::Cause where U: core::convert::Into<T>
+pub type trifecta_client_http_reqwest::Cause::Error = never
+pub fn trifecta_client_http_reqwest::Cause::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_http_reqwest::Cause where U: core::convert::TryFrom<T>
+pub type trifecta_client_http_reqwest::Cause::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_http_reqwest::Cause::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for trifecta_client_http_reqwest::Cause where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Cause::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_http_reqwest::Cause where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Cause::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_http_reqwest::Cause where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Cause::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_http_reqwest::Cause
+pub fn trifecta_client_http_reqwest::Cause::from(T) -> T
+impl<T> tower_http::follow_redirect::policy::PolicyExt for trifecta_client_http_reqwest::Cause where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::Cause::and<P, B, E>(self, P) -> tower_http::follow_redirect::policy::and::And<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+pub fn trifecta_client_http_reqwest::Cause::or<P, B, E>(self, P) -> tower_http::follow_redirect::policy::or::Or<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+impl<T> tracing::instrument::Instrument for trifecta_client_http_reqwest::Cause
+impl<T> tracing::instrument::WithSubscriber for trifecta_client_http_reqwest::Cause
+impl<T> trifecta_client::MaybeSend for trifecta_client_http_reqwest::Cause where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_http_reqwest::Cause where T: core::marker::Sync + ?core::marker::Sized
+pub struct trifecta_client_http_reqwest::ReqwestClient
+impl trifecta_client_http_reqwest::ReqwestClient
+pub fn trifecta_client_http_reqwest::ReqwestClient::new(reqwest::async_impl::client::ClientBuilder) -> core::result::Result<Self, trifecta_client_http_reqwest::Error>
+impl trifecta_client::Client for trifecta_client_http_reqwest::ReqwestClient
+pub type trifecta_client_http_reqwest::ReqwestClient::Error = trifecta_client_http_reqwest::Error
+pub type trifecta_client_http_reqwest::ReqwestClient::Request = http::request::Request<()>
+pub type trifecta_client_http_reqwest::ReqwestClient::Response = http::response::Response<bytes::bytes::Bytes>
+pub async fn trifecta_client_http_reqwest::ReqwestClient::send(&self, http::request::Request<()>) -> core::result::Result<http::response::Response<bytes::bytes::Bytes>, trifecta_client_http_reqwest::Error>
+impl core::marker::Forget for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::Freeze for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::Move for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::Send for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::Sync for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::Unpin for trifecta_client_http_reqwest::ReqwestClient
+impl core::marker::UnsafeUnpin for trifecta_client_http_reqwest::ReqwestClient
+impl !core::panic::unwind_safe::RefUnwindSafe for trifecta_client_http_reqwest::ReqwestClient
+impl !core::panic::unwind_safe::UnwindSafe for trifecta_client_http_reqwest::ReqwestClient
+impl<T, U> core::convert::Into<U> for trifecta_client_http_reqwest::ReqwestClient where U: core::convert::From<T>
+pub fn trifecta_client_http_reqwest::ReqwestClient::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_http_reqwest::ReqwestClient where U: core::convert::Into<T>
+pub type trifecta_client_http_reqwest::ReqwestClient::Error = never
+pub fn trifecta_client_http_reqwest::ReqwestClient::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_http_reqwest::ReqwestClient where U: core::convert::TryFrom<T>
+pub type trifecta_client_http_reqwest::ReqwestClient::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_http_reqwest::ReqwestClient::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for trifecta_client_http_reqwest::ReqwestClient where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::ReqwestClient::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_http_reqwest::ReqwestClient where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::ReqwestClient::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_http_reqwest::ReqwestClient where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::ReqwestClient::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_http_reqwest::ReqwestClient
+pub fn trifecta_client_http_reqwest::ReqwestClient::from(T) -> T
+impl<T> tower_http::follow_redirect::policy::PolicyExt for trifecta_client_http_reqwest::ReqwestClient where T: ?core::marker::Sized
+pub fn trifecta_client_http_reqwest::ReqwestClient::and<P, B, E>(self, P) -> tower_http::follow_redirect::policy::and::And<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+pub fn trifecta_client_http_reqwest::ReqwestClient::or<P, B, E>(self, P) -> tower_http::follow_redirect::policy::or::Or<T, P> where T: core::marker::Sized + tower_http::follow_redirect::policy::Policy<B, E>, P: tower_http::follow_redirect::policy::Policy<B, E>
+impl<T> tracing::instrument::Instrument for trifecta_client_http_reqwest::ReqwestClient
+impl<T> tracing::instrument::WithSubscriber for trifecta_client_http_reqwest::ReqwestClient
+impl<T> trifecta_client::MaybeSend for trifecta_client_http_reqwest::ReqwestClient where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_http_reqwest::ReqwestClient where T: core::marker::Sync + ?core::marker::Sized

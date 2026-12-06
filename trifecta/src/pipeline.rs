@@ -1,34 +1,38 @@
-//! Assembled pipeline handles and application selection among them.
+//! Dispatch from operations to their assembled pipelines.
+//!
+//! An operation calls its erased pipeline to fetch and transform a response.
+//! A route with multiple upstream choices can supply a selector that borrows
+//! the corresponding assembled operation.
 
-use std::sync::Arc;
+use core::{future::Future, pin::Pin};
 
-use crate::{future::BoxFuture, operation::Error};
+use trifecta_client::{MaybeSend, MaybeSync};
 
-pub(crate) trait Fetch<P, T, E>: Send + Sync + 'static {
-	fn fetch(&self, request: P) -> BoxFuture<'_, Result<T, Error<E>>>;
+use crate::operation::{Error, Operation, Outcome};
+
+#[cfg(not(target_arch = "wasm32"))]
+type RunFuture<'a, T, E> =
+	Pin<Box<dyn Future<Output = Result<Outcome<T, E>, Error<E>>> + Send + 'a>>;
+
+#[cfg(target_arch = "wasm32")]
+type RunFuture<'a, T, E> = Pin<Box<dyn Future<Output = Result<Outcome<T, E>, Error<E>>> + 'a>>;
+
+#[allow(
+	dead_code,
+	reason = "The erased dispatch will be wired up after types review"
+)]
+pub(crate) trait Run<P, T, E>: MaybeSend + MaybeSync {
+	fn run(&self, request: P) -> RunFuture<'_, T, E>;
+	fn run_bypassing_cache(&self, request: P) -> RunFuture<'_, T, E>;
 }
 
-/// An assembled pipeline for prepared request `P`, value `T`, and error `E`.
+/// Chooses an assembled operation from a set it owns, without doing I/O.
 ///
-/// Create one through [`crate::uncached::Pipeline::into_handle`], which checks
-/// all three stages before erasing their concrete types. Clones share the
-/// assembled stages.
-pub struct Handle<P, T, E> {
-	// This path owns only the source, adapter and transform. A cached shape can
-	// add a separate normal execution path while keeping this path cache-free.
-	pub(crate) fetch: Arc<dyn Fetch<P, T, E>>,
-}
-
-impl<P, T, E> Clone for Handle<P, T, E> {
-	fn clone(&self) -> Self {
-		todo!()
-	}
-}
-
-/// Chooses an assembled pipeline from a set owned by the application.
-pub trait Selector<P, T, E>: Send + Sync + 'static {
-	/// Borrows the handle to use for the given prepared request.
+/// A campus's `/news/:name` route uses the feed name to choose a WordPress or
+/// RSS operation. Both operations return the same feed items type.
+pub trait Selector<P, T, E>: MaybeSend + MaybeSync {
+	/// Borrows the operation to run for the prepared request.
 	///
-	/// Set up all choices before making the operation available to callers.
-	fn select(&self, request: &P) -> &Handle<P, T, E>;
+	/// The selector assembles every available choice before serving requests.
+	fn select(&self, request: &P) -> &Operation<P, T, E>;
 }

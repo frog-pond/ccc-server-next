@@ -1,26 +1,24 @@
-//! Application conversion of an adapted response into a domain value.
+//! Synchronous conversion of a source response into a domain value.
+//!
+//! A pipeline calls the transform with the prepared request and a borrowed
+//! response from its source. The transform does no I/O.
 
-use std::error::Error;
+use core::error::Error;
 
-use crate::{body::BodyWithMetadata, future::BoxFuture};
+use trifecta_client::{MaybeSend, MaybeSync};
 
-/// Converts a complete body and its metadata `M` into the application's `T`.
+/// Converts response `R` to domain value `T` using prepared request `P`.
 ///
-/// The transform can use the same prepared request `P` that retrieval used.
-/// Its input shape is independent of the original response type.
-pub trait Transform<P, M, T>: Send + Sync + 'static {
-	/// The conversion error for responses that cannot produce a domain value.
-	type Error: Error + Send + Sync + 'static;
+/// The transform borrows the response so the pipeline can retain it for reuse
+/// without copying it.
+pub trait Transform<P, R, T>: MaybeSend + MaybeSync {
+	/// The conversion error for a response that cannot produce a domain value.
+	type Error: Error;
 
-	/// Consumes the adapted response and converts it into a domain value.
+	/// Converts the response for this prepared request.
 	///
 	/// # Errors
 	///
-	/// Returns the transform's error if the response cannot be converted for
-	/// this prepared request.
-	fn transform<'a>(
-		&'a self,
-		request: &'a P,
-		body: BodyWithMetadata<M>,
-	) -> BoxFuture<'a, Result<T, Self::Error>>;
+	/// Returns the transform's error if the response cannot be converted.
+	fn transform(&self, request: &P, response: &R) -> Result<T, Self::Error>;
 }

@@ -5,6 +5,7 @@
 !ccc-schema/
 !e2e/
 !trifecta/
-!trifecta-fixtures/
+!trifecta-client/
+!trifecta-client-fixture-directory/
+!trifecta-client-http-reqwest/
 !trifecta-freshness/
-!trifecta-reqwest/

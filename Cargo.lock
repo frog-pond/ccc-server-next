@@ -1635,16 +1635,33 @@ dependencies = [
 name = "trifecta"
 version = "0.1.0"
 dependencies = [
- "bytes",
+ "trifecta-client",
+]
+
+[[package]]
+name = "trifecta-client"
+version = "0.1.0"
+dependencies = [
  "wasm-bindgen-test",
 ]
 
 [[package]]
-name = "trifecta-fixtures"
+name = "trifecta-client-fixture-directory"
 version = "0.1.0"
 dependencies = [
  "bytes",
- "trifecta",
+ "http",
+ "trifecta-client",
+]
+
+[[package]]
+name = "trifecta-client-http-reqwest"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "http",
+ "reqwest",
+ "trifecta-client",
 ]
 
 [[package]]
@@ -1653,14 +1670,6 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "wasm-bindgen-test",
-]
-
-[[package]]
-name = "trifecta-reqwest"
-version = "0.1.0"
-dependencies = [
- "reqwest",
- "trifecta",
 ]
 
 [[package]]

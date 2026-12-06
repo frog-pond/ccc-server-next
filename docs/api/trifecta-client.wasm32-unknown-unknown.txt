@@ -1,0 +1,10 @@
+pub mod trifecta_client
+pub trait trifecta_client::Client: trifecta_client::MaybeSend + trifecta_client::MaybeSync
+pub type trifecta_client::Client::Error: core::error::Error
+pub type trifecta_client::Client::Request
+pub type trifecta_client::Client::Response
+pub fn trifecta_client::Client::send(&self, Self::Request) -> impl core::future::future::Future<Output = core::result::Result<Self::Response, Self::Error>> + trifecta_client::MaybeSend
+pub trait trifecta_client::MaybeSend
+impl<T: ?core::marker::Sized> trifecta_client::MaybeSend for T
+pub trait trifecta_client::MaybeSync
+impl<T: ?core::marker::Sized> trifecta_client::MaybeSync for T

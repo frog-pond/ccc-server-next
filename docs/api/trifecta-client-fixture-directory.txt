@@ -1,0 +1,78 @@
+pub mod trifecta_client_fixture_directory
+pub enum trifecta_client_fixture_directory::Error
+pub trifecta_client_fixture_directory::Error::InvalidPath(std::path::PathBuf)
+pub trifecta_client_fixture_directory::Error::Read
+pub trifecta_client_fixture_directory::Error::Read::path: std::path::PathBuf
+pub trifecta_client_fixture_directory::Error::Read::source: core::io::error::Error
+pub trifecta_client_fixture_directory::Error::UnlistedUrl(http::uri::Uri)
+impl core::error::Error for trifecta_client_fixture_directory::Error
+pub fn trifecta_client_fixture_directory::Error::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for trifecta_client_fixture_directory::Error
+pub fn trifecta_client_fixture_directory::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for trifecta_client_fixture_directory::Error
+pub fn trifecta_client_fixture_directory::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for trifecta_client_fixture_directory::Error
+impl !core::marker::Freeze for trifecta_client_fixture_directory::Error
+impl core::marker::Move for trifecta_client_fixture_directory::Error
+impl core::marker::Send for trifecta_client_fixture_directory::Error
+impl core::marker::Sync for trifecta_client_fixture_directory::Error
+impl core::marker::Unpin for trifecta_client_fixture_directory::Error
+impl core::marker::UnsafeUnpin for trifecta_client_fixture_directory::Error
+impl !core::panic::unwind_safe::RefUnwindSafe for trifecta_client_fixture_directory::Error
+impl !core::panic::unwind_safe::UnwindSafe for trifecta_client_fixture_directory::Error
+impl<T, U> core::convert::Into<U> for trifecta_client_fixture_directory::Error where U: core::convert::From<T>
+pub fn trifecta_client_fixture_directory::Error::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_fixture_directory::Error where U: core::convert::Into<T>
+pub type trifecta_client_fixture_directory::Error::Error = never
+pub fn trifecta_client_fixture_directory::Error::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_fixture_directory::Error where U: core::convert::TryFrom<T>
+pub type trifecta_client_fixture_directory::Error::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_fixture_directory::Error::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for trifecta_client_fixture_directory::Error where T: core::fmt::Display + ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::Error::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for trifecta_client_fixture_directory::Error where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::Error::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_fixture_directory::Error where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::Error::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_fixture_directory::Error where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::Error::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_fixture_directory::Error
+pub fn trifecta_client_fixture_directory::Error::from(T) -> T
+impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::Error where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_fixture_directory::Error where T: core::marker::Sync + ?core::marker::Sized
+pub struct trifecta_client_fixture_directory::FixtureDirectoryClient
+impl trifecta_client_fixture_directory::FixtureDirectoryClient
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::new(std::path::PathBuf, impl core::iter::traits::collect::IntoIterator<Item = (http::uri::Uri, std::path::PathBuf)>) -> core::result::Result<Self, trifecta_client_fixture_directory::Error>
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::requests(&self) -> alloc::vec::Vec<http::request::Request<()>>
+impl trifecta_client::Client for trifecta_client_fixture_directory::FixtureDirectoryClient
+pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Error = trifecta_client_fixture_directory::Error
+pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Request = http::request::Request<()>
+pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Response = http::response::Response<bytes::bytes::Bytes>
+pub async fn trifecta_client_fixture_directory::FixtureDirectoryClient::send(&self, http::request::Request<()>) -> core::result::Result<http::response::Response<bytes::bytes::Bytes>, trifecta_client_fixture_directory::Error>
+impl core::marker::Forget for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl !core::marker::Freeze for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::marker::Move for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::marker::Send for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::marker::Sync for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::marker::Unpin for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::marker::UnsafeUnpin for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::panic::unwind_safe::RefUnwindSafe for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl core::panic::unwind_safe::UnwindSafe for trifecta_client_fixture_directory::FixtureDirectoryClient
+impl<T, U> core::convert::Into<U> for trifecta_client_fixture_directory::FixtureDirectoryClient where U: core::convert::From<T>
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_fixture_directory::FixtureDirectoryClient where U: core::convert::Into<T>
+pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Error = never
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_fixture_directory::FixtureDirectoryClient where U: core::convert::TryFrom<T>
+pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for trifecta_client_fixture_directory::FixtureDirectoryClient where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_fixture_directory::FixtureDirectoryClient where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_fixture_directory::FixtureDirectoryClient where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_fixture_directory::FixtureDirectoryClient
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::from(T) -> T
+impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::FixtureDirectoryClient where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_fixture_directory::FixtureDirectoryClient where T: core::marker::Sync + ?core::marker::Sized

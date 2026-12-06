@@ -1,158 +1,164 @@
-//! Invocation, stage failures, and the observations that accompany a value.
+//! Invocation, stage errors, and facts about the returned value.
+//!
+//! Application code invokes an operation with a prepared request. The
+//! operation delegates to its assembled pipeline or to a selected operation.
 
-use std::{error::Error as StdError, fmt};
+use core::{error::Error as StdError, fmt};
+use std::sync::Arc;
 
-use crate::{future::BoxFuture, pipeline};
+use trifecta_client::{MaybeSend, MaybeSync};
 
-/// A terminal failure at one of the three execution stages.
-///
-/// Each variant holds the stage's error converted into the application's
-/// operation error `E`. The cause is also available through the standard
-/// error chain.
-#[derive(Clone, Debug, Eq, PartialEq)]
+use crate::pipeline::{Run, Selector};
+
+/// The stage that failed and its cause converted to the application's error.
+#[derive(Debug)]
 pub enum Error<E> {
-	/// The source could not retrieve a response.
+	/// The source could not fetch the data required for the conversion.
 	Source(E),
-	/// The adapter could not produce a complete body and its metadata.
-	ResponseAdaptation(E),
-	/// The transform could not produce a domain value.
+	/// The transform could not convert the fetched response.
 	Transformation(E),
 }
 
+#[expect(
+	clippy::todo,
+	unused_variables,
+	reason = "Signatures for types review, rubric E3"
+)]
 impl<E: fmt::Display> fmt::Display for Error<E> {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		todo!()
 	}
 }
 
+#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 impl<E: StdError + 'static> StdError for Error<E> {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
 		todo!()
 	}
 }
 
-/// How the execution path participated in caching.
+/// How the invocation participated in caching.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CacheStatus {
-	/// The operation used a pipeline configured without a cache.
+	/// The operation ran a pipeline configured without a cache.
 	Disabled,
-	/// The caller explicitly used the cache-free entry point.
+	/// The caller used the entry point that skips the cache.
 	Bypassed,
 }
 
-/// How the invocation participated in singleflight coordination.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FlightStatus {
-	/// The invocation ran independently.
-	Independent,
+/// A failure the operation recovered from while producing a value.
+#[derive(Debug)]
+pub enum ToleratedFailure<E> {
+	/// The source continued after an optional part failed.
+	Source(E),
 }
 
-/// A failure that the operation recovered from while producing a value.
-///
-/// An uncached pipeline has no recovery cases, so this enum starts empty.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ToleratedFailure {}
-
-/// Execution facts associated with a successful operation.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// Execution facts that accompany a successful value.
+#[derive(Debug)]
+#[allow(dead_code, reason = "Fields for the types review draft")]
 pub struct Observations {
-	pub(crate) cache_status: CacheStatus,
+	cache_status: CacheStatus,
 }
 
 impl Observations {
-	/// Returns how the invocation used the cache.
+	/// Returns how the invocation participated in caching.
 	#[must_use]
+	#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 	pub fn cache_status(&self) -> CacheStatus {
 		todo!()
 	}
-
-	/// Returns whether the invocation shared work with another caller.
-	#[must_use]
-	pub fn flight_status(&self) -> FlightStatus {
-		todo!()
-	}
-
-	/// Returns failures the invocation recovered from, in encounter order.
-	#[must_use]
-	pub fn tolerated_failures(&self) -> &[ToleratedFailure] {
-		todo!()
-	}
 }
 
-/// A successful domain value and the observations from the same invocation.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Outcome<T> {
-	pub(crate) value: T,
-	pub(crate) observations: Observations,
+/// The domain value and execution facts from the same invocation.
+#[derive(Debug)]
+#[allow(dead_code, reason = "Fields for the types review draft")]
+pub struct Outcome<T, E> {
+	value: T,
+	observations: Observations,
+	tolerated: Vec<ToleratedFailure<E>>,
 }
 
-impl<T> Outcome<T> {
-	/// Borrows the domain value produced by the invocation.
+#[expect(
+	clippy::todo,
+	unused_variables,
+	reason = "Signatures for types review, rubric E3"
+)]
+impl<T, E> Outcome<T, E> {
+	/// Borrows the domain value produced by the pipeline.
 	pub fn value(&self) -> &T {
 		todo!()
 	}
 
-	/// Borrows the observations associated with this value.
+	/// Borrows the execution facts associated with the value.
 	pub fn observations(&self) -> &Observations {
 		todo!()
 	}
 
-	/// Consumes the outcome and returns both of its parts.
-	pub fn into_parts(self) -> (T, Observations) {
+	/// Borrows the failures the pipeline recovered from, in encounter order.
+	pub fn tolerated_failures(&self) -> &[ToleratedFailure<E>] {
 		todo!()
 	}
 
-	/// Changes the value while carrying its observations into the new outcome.
-	pub fn map<U>(self, map: impl FnOnce(T) -> U) -> Outcome<U> {
+	/// Returns the value, execution facts, and tolerated failures.
+	pub fn into_parts(self) -> (T, Observations, Vec<ToleratedFailure<E>>) {
+		todo!()
+	}
+
+	/// Transforms the value while retaining its execution facts and failures.
+	pub fn map<U>(self, map: impl FnOnce(T) -> U) -> Outcome<U, E> {
 		todo!()
 	}
 }
 
-enum Dispatch<P, T, E> {
-	Direct(pipeline::Handle<P, T, E>),
-	Selected(Box<dyn pipeline::Selector<P, T, E>>),
-}
-
-/// An application operation from a prepared request `P` to domain value `T`.
+/// An assembled operation for request `P`, value `T`, and application error `E`.
 ///
-/// Each stage converts its error into the operation's `E`. The application's
-/// operation type stays the same when its chosen pipeline changes.
+/// Cloning shares the same pipeline and client. The application can retain
+/// this type as it adds caching to its pipeline.
 pub struct Operation<P, T, E> {
-	dispatch: Dispatch<P, T, E>,
+	run: Arc<dyn Run<P, T, E>>,
 }
 
+impl<P, T, E> Clone for Operation<P, T, E> {
+	fn clone(&self) -> Self {
+		Self {
+			run: Arc::clone(&self.run),
+		}
+	}
+}
+
+#[expect(
+	clippy::todo,
+	unused_variables,
+	reason = "Signatures for types review, rubric E3"
+)]
 impl<P, T, E> Operation<P, T, E>
 where
-	P: Send + 'static,
-	T: Send + 'static,
-	E: StdError + Send + Sync + 'static,
+	P: MaybeSend + MaybeSync + 'static,
+	T: MaybeSend + MaybeSync + 'static,
+	E: StdError + MaybeSend + MaybeSync + 'static,
 {
-	/// Sets up an operation with one pipeline for all requests.
-	#[must_use]
-	pub fn new(handle: pipeline::Handle<P, T, E>) -> Self {
+	/// Assembles an operation that delegates to an operation owned by the selector.
+	pub fn from_selector(selector: impl Selector<P, T, E> + 'static) -> Self {
 		todo!()
 	}
 
-	/// Sets up an operation that selects an assembled pipeline per request.
-	pub fn new_with_selector(selector: impl pipeline::Selector<P, T, E>) -> Self {
-		todo!()
-	}
-
-	/// Runs the selected pipeline through its normal execution path.
+	/// Runs the pipeline and returns the value with the facts about its execution.
+	///
+	/// An uncached pipeline lends its bare client to the source.
 	///
 	/// # Errors
 	///
-	/// Returns the error of the first stage that fails, with its stage recorded.
-	pub fn perform(&self, request: P) -> BoxFuture<'_, Result<Outcome<T>, Error<E>>> {
+	/// Returns the first terminal source or transform error, with its stage.
+	pub async fn perform(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
 		todo!()
 	}
 
-	/// Runs only the selected pipeline's cache-free source, adapter, and transform.
+	/// Runs the source and transform with the bare client, skipping the cache.
 	///
 	/// # Errors
 	///
-	/// Returns the error of the first stage that fails, with its stage recorded.
-	pub fn perform_bypassing_cache(&self, request: P) -> BoxFuture<'_, Result<Outcome<T>, Error<E>>> {
+	/// Returns the first terminal source or transform error, with its stage.
+	pub async fn perform_bypassing_cache(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
 		todo!()
 	}
 }
