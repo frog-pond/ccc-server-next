@@ -11,19 +11,24 @@ use trifecta_client::{MaybeSend, MaybeSync};
 use crate::pipeline::{Run, RunFuture, Selector};
 
 /// The stage that failed and its cause converted to the application's error.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error<E> {
 	/// The source could not fetch the data required for the conversion.
 	Source(E),
 	/// The transform could not convert the fetched response.
-	Transformation(E),
+	Transformation {
+		/// The terminal conversion error.
+		cause: E,
+		/// Failures the source tolerated before conversion, in encounter order.
+		tolerated: Vec<ToleratedFailure<E>>,
+	},
 }
 
 impl<E: fmt::Display> fmt::Display for Error<E> {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		formatter.write_str(match self {
 			Self::Source(_) => "pipeline source failed",
-			Self::Transformation(_) => "pipeline transform failed",
+			Self::Transformation { .. } => "pipeline transform failed",
 		})
 	}
 }
@@ -31,7 +36,7 @@ impl<E: fmt::Display> fmt::Display for Error<E> {
 impl<E: StdError + 'static> StdError for Error<E> {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
 		match self {
-			Self::Source(error) | Self::Transformation(error) => Some(error),
+			Self::Source(error) | Self::Transformation { cause: error, .. } => Some(error),
 		}
 	}
 }
@@ -46,7 +51,7 @@ pub enum CacheStatus {
 }
 
 /// A failure the operation recovered from while producing a value.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToleratedFailure<E> {
 	/// The source continued after an optional part failed.
 	Source(E),

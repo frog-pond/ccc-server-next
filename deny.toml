@@ -1,19 +1,16 @@
 [graph]
-# The native server and e2e executable need a runtime and HTTP client.
+# The native server, e2e executable, and reqwest client need native HTTP dependencies.
 # Check the dependency graph of the shared crates.
-exclude = ["ccc-native", "e2e"]
+exclude = ["ccc-native", "e2e", "trifecta-client-http-reqwest"]
 
 [bans]
 multiple-versions = "allow"
 wildcards = "allow"
-# cargo-deny matches wrappers against immediate parents. These exceptions
-# cover reqwest's native stack; none permits a shared crate to use the banned
-# dependencies directly.
 deny = [
     { crate = "axum", reason = "Only native server code uses the web framework" },
-    { crate = "hyper", wrappers = ["hyper-rustls", "hyper-util", "reqwest"], reason = "Only native code uses this HTTP implementation" },
-    { crate = "reqwest", wrappers = ["trifecta-client-http-reqwest"], reason = "Only native code uses this HTTP client" },
-    { crate = "tokio", wrappers = ["h2", "hyper", "hyper-rustls", "hyper-util", "reqwest", "tokio-rustls", "tokio-util", "tower", "trifecta-client-http-reqwest"], reason = "Only native code uses this runtime" },
+    { crate = "hyper", reason = "Only native code uses this HTTP implementation" },
+    { crate = "reqwest", reason = "Only native code uses this HTTP client" },
+    { crate = "tokio", reason = "Only native code uses this runtime" },
     { crate = "worker", reason = "Only Worker-specific code uses workers-rs" },
     { crate = "worker-sys", reason = "Only Worker-specific code uses the low-level Workers bindings" },
 ]

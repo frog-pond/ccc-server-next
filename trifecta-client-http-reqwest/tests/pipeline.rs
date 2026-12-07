@@ -11,6 +11,7 @@ use std::{
 	error::Error,
 	fmt,
 	path::{Path, PathBuf},
+	sync::Arc,
 	time::Duration,
 };
 
@@ -28,8 +29,10 @@ use trifecta::{
 	uncached::Pipeline,
 };
 use trifecta_client::Client;
-use trifecta_client_fixture_directory::FixtureDirectoryClient;
-use trifecta_client_http_reqwest::ReqwestClient;
+use trifecta_client_fixture_directory::{
+	BuildError as FixtureBuildError, Error as FixtureError, FixtureDirectoryClient,
+};
+use trifecta_client_http_reqwest::{Error as HttpError, ReqwestClient};
 
 const FIXTURE: &str = "generated/carleton-sumo.json";
 const BODY: &[u8] = include_bytes!("../../fixtures/ccc-server/generated/carleton-sumo.json");
@@ -126,6 +129,14 @@ fn length<E: Error>(
 }
 
 async fn serve_one(listener: TcpListener, status: &str, headers: &str, body: &[u8]) {
+	let head = format!(
+		"HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{headers}\r\n",
+		body.len()
+	);
+	serve_response(listener, head.as_bytes(), body).await;
+}
+
+async fn serve_response(listener: TcpListener, head: &[u8], body: &[u8]) {
 	let (stream, _) = listener.accept().await.expect("loopback client");
 	let mut stream = BufReader::new(stream);
 	let mut line = String::new();
@@ -137,13 +148,9 @@ async fn serve_one(listener: TcpListener, status: &str, headers: &str, body: &[u
 			break;
 		}
 	}
-	let head = format!(
-		"HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{headers}\r\n",
-		body.len()
-	);
 	stream
 		.get_mut()
-		.write_all(head.as_bytes())
+		.write_all(head)
 		.await
 		.expect("response headers");
 	stream
@@ -164,19 +171,25 @@ async fn one_pipeline_works_with_memory_directory_and_reqwest() {
 	)
 	.parse()
 	.expect("loopback URL");
-	let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server");
+	let directory = fixture_directory();
 	let fixture = FixtureDirectoryClient::new(directory, [(url.clone(), PathBuf::from(FIXTURE))])
 		.expect("fixture client");
-	let native =
-		operation(ReqwestClient::new(reqwest::Client::builder(), []).expect("native client"));
+	let fixture = Arc::new(fixture);
+	let client = ReqwestClient::new(reqwest::Client::builder(), []).expect("native client");
+	let native = operation(client.clone());
 
 	assert_eq!(
 		length(operation(Memory).perform(url.clone()).await),
 		BODY.len()
 	);
 	assert_eq!(
-		length(operation(fixture).perform(url.clone()).await),
+		length(operation(Arc::clone(&fixture)).perform(url.clone()).await),
 		BODY.len()
+	);
+	let requests = fixture.requests();
+	assert_eq!(
+		requests.iter().map(Request::uri).collect::<Vec<_>>(),
+		[&url]
 	);
 	let (outcome, ()) = timeout(Duration::from_secs(10), async {
 		tokio::join!(native.perform(url), serve_one(listener, "200 OK", "", BODY))
@@ -245,15 +258,12 @@ async fn fixture_lookup_and_request_log_keep_the_query() {
 	let registered: Uri = "https://example.invalid/fixture?version=1"
 		.parse()
 		.expect("URI");
-	let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server");
+	let directory = fixture_directory();
 	let client = FixtureDirectoryClient::new(directory, [(registered, PathBuf::from(FIXTURE))])
 		.expect("fixture client");
 	let get = Request::get(uri.clone()).body(()).expect("request");
 	let error = client.send(get).await.expect_err("query did not match");
-	assert!(matches!(
-		error,
-		trifecta_client_fixture_directory::Error::UnlistedUrl(_)
-	));
+	assert!(matches!(error, FixtureError::UnlistedUrl(_)));
 	assert_eq!(
 		error.to_string(),
 		"no fixture for https://example.invalid/fixture"
@@ -262,13 +272,76 @@ async fn fixture_lookup_and_request_log_keep_the_query() {
 
 	let post = Request::post(uri.clone()).body(()).expect("request");
 	let error = client.send(post).await.expect_err("method rejected");
-	assert!(matches!(
-		error,
-		trifecta_client_fixture_directory::Error::Method(http::Method::POST)
-	));
+	assert!(matches!(error, FixtureError::Method(http::Method::POST)));
 	let requests = client.requests();
 	assert_eq!(
 		requests.iter().map(Request::uri).collect::<Vec<_>>(),
 		[&uri, &uri]
 	);
+}
+
+fn fixture_directory() -> PathBuf {
+	Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server")
+}
+
+#[test]
+fn fixture_paths_require_a_relative_file_without_parent_components() {
+	let directory = fixture_directory();
+	let uri = Uri::from_static("https://example.invalid/fixture");
+	for path in [
+		PathBuf::new(),
+		PathBuf::from("."),
+		directory.join(FIXTURE),
+		PathBuf::from("../outside"),
+		PathBuf::from("generated/../outside"),
+	] {
+		let result = FixtureDirectoryClient::new(directory.clone(), [(uri.clone(), path.clone())]);
+		assert!(matches!(result, Err(FixtureBuildError::InvalidPath(invalid)) if invalid == path));
+	}
+	assert!(
+		FixtureDirectoryClient::new(directory, [(uri, PathBuf::from("./").join(FIXTURE))]).is_ok()
+	);
+}
+
+#[tokio::test]
+async fn missing_fixture_reports_read_error() {
+	let uri = Uri::from_static("https://example.invalid/missing");
+	let directory = fixture_directory();
+	let relative = PathBuf::from("nonexistent-fixture-directory/missing");
+	let client = FixtureDirectoryClient::new(directory.clone(), [(uri.clone(), relative.clone())])
+		.expect("a valid relative path");
+	let request = Request::get(uri).body(()).expect("request");
+	let error = client
+		.send(request)
+		.await
+		.expect_err("fixture file is missing");
+	assert!(matches!(error, FixtureError::Read { path, source }
+		if path == directory.join(relative) && source.kind() == std::io::ErrorKind::NotFound));
+}
+
+#[tokio::test]
+async fn truncated_http_response_is_a_body_read_error() {
+	let listener = TcpListener::bind("127.0.0.1:0")
+		.await
+		.expect("loopback socket");
+	let request = Request::get(format!(
+		"http://{}/",
+		listener.local_addr().expect("bound socket")
+	))
+	.body(())
+	.expect("request");
+	let client = ReqwestClient::new(reqwest::Client::builder(), []).expect("native client");
+	let (outcome, ()) = timeout(Duration::from_secs(10), async {
+		tokio::join!(
+			client.send(request),
+			serve_response(
+				listener,
+				b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n",
+				b"short"
+			),
+		)
+	})
+	.await
+	.expect("loopback exchange completes");
+	assert!(matches!(outcome, Err(HttpError::ReadBody(_))));
 }

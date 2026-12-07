@@ -43,19 +43,19 @@ impl FixtureDirectoryClient {
 	///
 	/// # Errors
 	///
-	/// Returns [`Error::InvalidPath`] if a path has no filename, is rooted or
+	/// Returns [`BuildError::InvalidPath`] if a path has no filename, is rooted or
 	/// prefixed, or contains a parent component.
 	pub fn new(
 		directory: PathBuf,
 		fixtures: impl IntoIterator<Item = (Uri, PathBuf)>,
-	) -> Result<Self, Error> {
+	) -> Result<Self, BuildError> {
 		let fixtures = fixtures
 			.into_iter()
 			.map(|(url, path)| {
 				if valid_fixture_path(&path) {
 					Ok((url, path))
 				} else {
-					Err(Error::InvalidPath(path))
+					Err(BuildError::InvalidPath(path))
 				}
 			})
 			.collect::<Result<_, _>>()?;
@@ -138,11 +138,26 @@ impl fmt::Display for RequestedUrl {
 	}
 }
 
-/// Why a fixture directory could not be configured or serve a request.
+/// Why a fixture directory client could not be configured.
 #[derive(Debug)]
-pub enum Error {
+pub enum BuildError {
 	/// The supplied path is invalid for a fixture relative to the directory.
 	InvalidPath(PathBuf),
+}
+
+impl fmt::Display for BuildError {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			Self::InvalidPath(path) => write!(formatter, "invalid fixture path {}", path.display()),
+		}
+	}
+}
+
+impl StdError for BuildError {}
+
+/// Why a fixture directory could not serve a request.
+#[derive(Debug)]
+pub enum Error {
 	/// A request used a method other than GET.
 	Method(Method),
 	/// The request URI has no table entry. The reported URL excludes its query.
@@ -159,7 +174,6 @@ pub enum Error {
 impl fmt::Display for Error {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::InvalidPath(path) => write!(formatter, "invalid fixture path {}", path.display()),
 			Self::Method(method) => write!(formatter, "fixture client does not serve {method}"),
 			Self::UnlistedUrl(url) => write!(formatter, "no fixture for {url}"),
 			Self::Read { path, .. } => write!(formatter, "failed to read fixture {}", path.display()),

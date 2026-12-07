@@ -29,6 +29,9 @@ impl<C, S, X> fmt::Debug for Pipeline<C, S, X> {
 
 impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 	/// Collects the components for assembly by [`Self::into_operation`].
+	///
+	/// To share a client among pipelines, pass a clone of the client or of an
+	/// [`Arc`](std::sync::Arc) containing it.
 	pub fn new(client: C, source: S, transform: X) -> Self {
 		Self {
 			client,
@@ -88,6 +91,22 @@ impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 	/// }
 	/// ```
 	///
+	/// This also applies to the source's error:
+	///
+	/// ```compile_fail,E0277
+	/// use std::convert::Infallible;
+	/// use trifecta::{operation::Operation, source::Source, transform::Transform, uncached::Pipeline};
+	/// use trifecta_client::Client;
+	///
+	/// fn assemble<C: Client + 'static>(
+	///     client: C,
+	///     source: impl Source<(), C, Response = u8, Error = std::fmt::Error> + 'static,
+	///     transform: impl Transform<(), u8, u8, Error = Infallible> + 'static,
+	/// ) -> Operation<(), u8, Infallible> {
+	///     Pipeline::new(client, source, transform).into_operation()
+	/// }
+	/// ```
+	///
 	/// A source that accepts one client type need not accept another:
 	///
 	/// ```compile_fail,E0277
@@ -133,16 +152,18 @@ impl<C, S, X> Pipeline<C, S, X> {
 			.fetch(&self.client, &request)
 			.await
 			.map_err(|error| operation::Error::Source(error.into()))?;
-		let value = self
-			.transform
-			.transform(&request, &fetched.response)
-			.map_err(|error| operation::Error::Transformation(error.into()))?;
 		let tolerated = fetched
 			.tolerated
 			.into_iter()
 			.map(|error| ToleratedFailure::Source(error.into()))
 			.collect();
-		Ok(Outcome::new(value, cache_status, tolerated))
+		match self.transform.transform(&request, &fetched.response) {
+			Ok(value) => Ok(Outcome::new(value, cache_status, tolerated)),
+			Err(error) => Err(operation::Error::Transformation {
+				cause: error.into(),
+				tolerated,
+			}),
+		}
 	}
 }
 

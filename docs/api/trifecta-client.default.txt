@@ -4,6 +4,11 @@ pub type trifecta_client::Client::Error: core::error::Error
 pub type trifecta_client::Client::Request
 pub type trifecta_client::Client::Response
 pub fn trifecta_client::Client::send(&self, Self::Request) -> impl core::future::future::Future<Output = core::result::Result<Self::Response, Self::Error>> + trifecta_client::MaybeSend
+impl<C: trifecta_client::Client + ?core::marker::Sized> trifecta_client::Client for alloc::rcs::arc::Arc<C>
+pub type alloc::rcs::arc::Arc<C>::Error = <C as trifecta_client::Client>::Error
+pub type alloc::rcs::arc::Arc<C>::Request = <C as trifecta_client::Client>::Request
+pub type alloc::rcs::arc::Arc<C>::Response = <C as trifecta_client::Client>::Response
+pub fn alloc::rcs::arc::Arc<C>::send(&self, Self::Request) -> impl core::future::future::Future<Output = core::result::Result<Self::Response, Self::Error>> + trifecta_client::MaybeSend
 pub trait trifecta_client::MaybeSend: core::marker::Send
 impl<T: ?core::marker::Sized + core::marker::Send> trifecta_client::MaybeSend for T
 pub trait trifecta_client::MaybeSync: core::marker::Sync

@@ -5,6 +5,7 @@
 //! own runtimes. Tests can supply clients that return fixtures.
 
 use core::{error::Error, future::Future};
+use std::sync::Arc;
 
 /// Values that may move between threads on a native executor.
 ///
@@ -66,6 +67,19 @@ pub trait Client: MaybeSend + MaybeSync {
 	) -> impl Future<Output = Result<Self::Response, Self::Error>> + MaybeSend;
 }
 
+impl<C: Client + ?Sized> Client for Arc<C> {
+	type Request = C::Request;
+	type Response = C::Response;
+	type Error = C::Error;
+
+	fn send(
+		&self,
+		request: Self::Request,
+	) -> impl Future<Output = Result<Self::Response, Self::Error>> + MaybeSend {
+		self.as_ref().send(request)
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -93,7 +107,8 @@ mod tests {
 			future
 		}
 
-		let mut future = core::pin::pin!(check_future(Echo.send(42)));
+		let client = Arc::new(Echo);
+		let mut future = core::pin::pin!(check_future(client.send(42)));
 		let mut context = Context::from_waker(Waker::noop());
 		assert_eq!(future.as_mut().poll(&mut context), Poll::Ready(Ok(42)));
 	}

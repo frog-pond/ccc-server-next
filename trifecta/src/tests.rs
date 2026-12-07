@@ -171,14 +171,17 @@ fn source_failure_prevents_transform() {
 }
 
 #[wasm_bindgen_test(unsupported = test)]
-fn transform_failure_has_its_own_stage_and_cause() {
+fn transform_failure_preserves_its_cause_and_tolerated_source_failures() {
 	let calls = Calls::default();
-	let error =
-		complete(operation(FetchResult::Success, &calls).perform(0)).expect_err("transform fails");
-	assert!(matches!(
+	let error = complete(operation(FetchResult::WithToleratedFailure, &calls).perform(0))
+		.expect_err("transform fails");
+	assert_eq!(
 		error,
-		Error::Transformation(StageError::Transform)
-	));
+		Error::Transformation {
+			cause: StageError::Transform,
+			tolerated: vec![ToleratedFailure::Source(StageError::Optional)],
+		}
+	);
 	assert_eq!(
 		error.source().and_then(|cause| cause.downcast_ref()),
 		Some(&StageError::Transform)

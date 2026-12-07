@@ -8,7 +8,7 @@ use core::{error::Error, future::Future};
 use trifecta_client::{Client, MaybeSend, MaybeSync};
 
 /// The source response and the failures the source tolerated to produce it.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fetched<R, E> {
 	/// The response to pass to the transform.
 	pub response: R,

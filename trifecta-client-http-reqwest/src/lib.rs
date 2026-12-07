@@ -14,6 +14,7 @@ use reqwest::{redirect::Policy, ClientBuilder, Proxy};
 use trifecta_client::Client;
 
 /// Sends requests through reqwest with redirects and automatic retries disabled.
+#[derive(Clone)]
 pub struct ReqwestClient {
 	client: reqwest::Client,
 }
@@ -29,7 +30,8 @@ impl fmt::Debug for ReqwestClient {
 impl ReqwestClient {
 	/// Builds a transport from the entry point's settings.
 	///
-	/// Disables redirects, automatic retries, and system proxy discovery.
+	/// Disables redirects, automatic retries, system proxy discovery, and
+	/// connection-level tracing, which could include credential headers.
 	/// The entry point passes any proxies explicitly in `proxies`, in
 	/// matching order. Proxy rules previously set on the builder are cleared.
 	///
@@ -42,7 +44,8 @@ impl ReqwestClient {
 		let builder = builder
 			.redirect(Policy::none())
 			.retry(reqwest::retry::never())
-			.no_proxy();
+			.no_proxy()
+			.connection_verbose(false);
 		let client = proxies
 			.into_iter()
 			.fold(builder, ClientBuilder::proxy)
@@ -119,16 +122,28 @@ pub struct Cause {
 	kind: CauseKind,
 }
 
-#[derive(Debug)]
-enum CauseKind {
+/// A transport failure category suitable for structured diagnostics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CauseKind {
+	/// Reqwest could not configure the client or prepare the request.
 	Setup,
+	/// The request or response exceeded a timeout.
 	Timeout,
+	/// Reqwest could not establish the connection.
 	Connection,
+	/// Reqwest could not read or decode the body.
 	Body,
+	/// Reqwest reported a failure outside the categories above.
 	Other,
 }
 
 impl Cause {
+	/// Returns the sanitized classification for diagnostics.
+	#[must_use]
+	pub fn kind(&self) -> CauseKind {
+		self.kind
+	}
+
 	fn new(error: reqwest::Error) -> Self {
 		let error = error.without_url();
 		let kind = if error.is_builder() {
@@ -205,7 +220,7 @@ mod tests {
 		assert!(format!("{raw:?}").contains(SECRET_URL));
 
 		let cause = Cause::new(raw);
-		assert_eq!(cause.to_string(), "reqwest could not connect");
+		assert_eq!(cause.kind(), CauseKind::Connection);
 		assert_safe_chain(&Error::Send(cause));
 		assert_safe_chain(
 			&client

@@ -1,6 +1,41 @@
 pub mod trifecta_client_fixture_directory
+pub enum trifecta_client_fixture_directory::BuildError
+pub trifecta_client_fixture_directory::BuildError::InvalidPath(std::path::PathBuf)
+impl core::error::Error for trifecta_client_fixture_directory::BuildError
+impl core::fmt::Debug for trifecta_client_fixture_directory::BuildError
+pub fn trifecta_client_fixture_directory::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for trifecta_client_fixture_directory::BuildError
+pub fn trifecta_client_fixture_directory::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for trifecta_client_fixture_directory::BuildError
+impl core::marker::Freeze for trifecta_client_fixture_directory::BuildError
+impl core::marker::Move for trifecta_client_fixture_directory::BuildError
+impl core::marker::Send for trifecta_client_fixture_directory::BuildError
+impl core::marker::Sync for trifecta_client_fixture_directory::BuildError
+impl core::marker::Unpin for trifecta_client_fixture_directory::BuildError
+impl core::marker::UnsafeUnpin for trifecta_client_fixture_directory::BuildError
+impl core::panic::unwind_safe::RefUnwindSafe for trifecta_client_fixture_directory::BuildError
+impl core::panic::unwind_safe::UnwindSafe for trifecta_client_fixture_directory::BuildError
+impl<T, U> core::convert::Into<U> for trifecta_client_fixture_directory::BuildError where U: core::convert::From<T>
+pub fn trifecta_client_fixture_directory::BuildError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for trifecta_client_fixture_directory::BuildError where U: core::convert::Into<T>
+pub type trifecta_client_fixture_directory::BuildError::Error = never
+pub fn trifecta_client_fixture_directory::BuildError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for trifecta_client_fixture_directory::BuildError where U: core::convert::TryFrom<T>
+pub type trifecta_client_fixture_directory::BuildError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn trifecta_client_fixture_directory::BuildError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for trifecta_client_fixture_directory::BuildError where T: core::fmt::Display + ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::BuildError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for trifecta_client_fixture_directory::BuildError where T: 'static + ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::BuildError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for trifecta_client_fixture_directory::BuildError where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::BuildError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for trifecta_client_fixture_directory::BuildError where T: ?core::marker::Sized
+pub fn trifecta_client_fixture_directory::BuildError::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for trifecta_client_fixture_directory::BuildError
+pub fn trifecta_client_fixture_directory::BuildError::from(T) -> T
+impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::BuildError where T: core::marker::Send + ?core::marker::Sized
+impl<T> trifecta_client::MaybeSync for trifecta_client_fixture_directory::BuildError where T: core::marker::Sync + ?core::marker::Sized
 pub enum trifecta_client_fixture_directory::Error
-pub trifecta_client_fixture_directory::Error::InvalidPath(std::path::PathBuf)
 pub trifecta_client_fixture_directory::Error::Method(http::method::Method)
 pub trifecta_client_fixture_directory::Error::Read
 pub trifecta_client_fixture_directory::Error::Read::path: std::path::PathBuf
@@ -43,7 +78,7 @@ impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::Error 
 impl<T> trifecta_client::MaybeSync for trifecta_client_fixture_directory::Error where T: core::marker::Sync + ?core::marker::Sized
 pub struct trifecta_client_fixture_directory::FixtureDirectoryClient
 impl trifecta_client_fixture_directory::FixtureDirectoryClient
-pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::new(std::path::PathBuf, impl core::iter::traits::collect::IntoIterator<Item = (http::uri::Uri, std::path::PathBuf)>) -> core::result::Result<Self, trifecta_client_fixture_directory::Error>
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::new(std::path::PathBuf, impl core::iter::traits::collect::IntoIterator<Item = (http::uri::Uri, std::path::PathBuf)>) -> core::result::Result<Self, trifecta_client_fixture_directory::BuildError>
 pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::requests(&self) -> alloc::vec::Vec<http::request::Request<()>>
 impl core::fmt::Debug for trifecta_client_fixture_directory::FixtureDirectoryClient
 pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
