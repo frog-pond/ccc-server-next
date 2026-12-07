@@ -4,6 +4,7 @@
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
+	error::Error as StdError,
 	fmt,
 	io::{self, Write},
 };
@@ -26,27 +27,38 @@ pub(super) struct Inventory {
 }
 
 /// The two campuses a Worker or a historical host can serve.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Campus {
+	StOlaf,
+	Carleton,
+}
+
+/// The three values of an inventory row's campus field.
+#[derive(Debug, Deserialize)]
+enum InventoryCampus {
+	#[serde(rename = "")]
+	Host,
 	#[serde(rename = "edu.stolaf")]
 	StOlaf,
 	#[serde(rename = "edu.carleton")]
 	Carleton,
 }
 
-/// The empty campus field used by inventory rows outside both campuses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-enum HostScope {
-	#[serde(rename = "")]
+/// Identifies either the host-level inventory or one campus's rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Scope {
 	Host,
+	Campus(Campus),
 }
 
-/// Identifies either the host-level inventory or one campus's rows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
-enum Scope {
-	Campus(Campus),
-	Host(HostScope),
+impl From<InventoryCampus> for Scope {
+	fn from(campus: InventoryCampus) -> Self {
+		match campus {
+			InventoryCampus::Host => Self::Host,
+			InventoryCampus::StOlaf => Self::Campus(Campus::StOlaf),
+			InventoryCampus::Carleton => Self::Campus(Campus::Carleton),
+		}
+	}
 }
 
 /// The methods in the inventory. Only GET is eligible for comparison.
@@ -57,28 +69,56 @@ enum InventoryMethod {
 	Post,
 }
 
-/// One inventory row. Documentary fields are recognized without decoding their
-/// values. Unknown keys are errors so a misspelled comparison field fails early.
+/// The fields needed to plan and compare one route from the inventory.
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "InventoryRouteInput")]
 struct InventoryRoute {
 	id: String,
 	campus: Scope,
 	path: String,
 	methods: Vec<InventoryMethod>,
-	#[serde(deserialize_with = "single_legacy")]
-	legacy: Option<String>,
+	availability: Availability,
+	query: Vec<String>,
+	examples: Vec<RequestExample>,
+	volatile_json_fields: Vec<FieldSelector>,
+	max_age_from_request_time: bool,
+}
+
+/// The address forms advertised for the row's path.
+#[derive(Debug)]
+enum Availability {
+	Campus,
+	CampusAndLegacy(String),
+	LegacyOnly,
+}
+
+/// A property that can vary between responses, at the root or in every
+/// object of a named array. Comparison keeps presence and nullability.
+#[derive(Debug, Deserialize)]
+#[serde(try_from = "String")]
+enum FieldSelector {
+	Field(String),
+	EachInArray { array: String, field: String },
+}
+
+/// The TOML row. Documentary fields are recognized without decoding their
+/// values. Unknown keys are errors, including misspelled comparison fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InventoryRouteInput {
+	id: String,
+	campus: InventoryCampus,
+	path: String,
+	methods: Vec<InventoryMethod>,
+	legacy: Vec<String>,
 	#[serde(default)]
 	legacy_only: bool,
 	query: Vec<String>,
 	#[serde(default)]
 	examples: Vec<RequestExample>,
-	/// Property names or selectors of the form `array[*].property`. The
-	/// comparison retains the selected field's presence and nullability.
 	#[serde(default)]
-	volatile_json_fields: Vec<String>,
-	/// Max-age may depend on the time of the request, including time until
-	/// local midnight or the next kickoff.
+	volatile_json_fields: Vec<FieldSelector>,
+	/// Max-age can depend on the time until local midnight or the next kickoff.
 	#[serde(default)]
 	max_age_from_request_time: bool,
 	#[serde(rename = "kind")]
@@ -107,6 +147,64 @@ struct InventoryRoute {
 	_notes: IgnoredAny,
 }
 
+/// Invalid combinations and selectors in otherwise well-formed inventory TOML.
+#[derive(Debug, Error)]
+enum InventoryDecodeError {
+	#[error("{route}: a legacy-only route cannot declare a legacy alias")]
+	LegacyOnlyAlias { route: String },
+	#[error("{route}: expected at most one legacy alias")]
+	MultipleLegacyAliases { route: String },
+	#[error("invalid volatile JSON field selector {0:?}")]
+	InvalidSelector(String),
+}
+
+impl TryFrom<InventoryRouteInput> for InventoryRoute {
+	type Error = InventoryDecodeError;
+
+	fn try_from(row: InventoryRouteInput) -> Result<Self, Self::Error> {
+		let mut legacy = row.legacy.into_iter();
+		let availability = match (row.legacy_only, legacy.next(), legacy.next()) {
+			(false, None, None) => Availability::Campus,
+			(false, Some(path), None) => Availability::CampusAndLegacy(path),
+			(true, None, None) => Availability::LegacyOnly,
+			(true, _, _) => return Err(InventoryDecodeError::LegacyOnlyAlias { route: row.id }),
+			(false, _, Some(_)) => {
+				return Err(InventoryDecodeError::MultipleLegacyAliases { route: row.id })
+			}
+		};
+		Ok(Self {
+			id: row.id,
+			campus: row.campus.into(),
+			path: row.path,
+			methods: row.methods,
+			availability,
+			query: row.query,
+			examples: row.examples,
+			volatile_json_fields: row.volatile_json_fields,
+			max_age_from_request_time: row.max_age_from_request_time,
+		})
+	}
+}
+
+impl TryFrom<String> for FieldSelector {
+	type Error = InventoryDecodeError;
+
+	fn try_from(selector: String) -> Result<Self, Self::Error> {
+		fn property(name: &str) -> bool {
+			!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+		}
+
+		match selector.split_once("[*].") {
+			Some((array, field)) if property(array) && property(field) => Ok(Self::EachInArray {
+				array: array.to_owned(),
+				field: field.to_owned(),
+			}),
+			None if property(&selector) => Ok(Self::Field(selector)),
+			_ => Err(InventoryDecodeError::InvalidSelector(selector)),
+		}
+	}
+}
+
 /// One complete set of path substitutions and query parameters.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -123,9 +221,25 @@ pub(super) struct BaseAddress(Address);
 
 #[derive(Debug)]
 enum Address {
-	Host { origin: Url },
-	Campus { base: Url, campus: Campus },
-	Legacy { base: Url, campus: Campus },
+	Host {
+		origin: Url,
+	},
+	Campus {
+		base: Url,
+		campus: Campus,
+	},
+	Legacy {
+		base: Url,
+		campus: Campus,
+		mount: LegacyMount,
+	},
+}
+
+/// The prefix that legacy routes include in generated links and listings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LegacyMount {
+	CampusPrefix,
+	BareHost,
 }
 
 /// Labels the command-line argument that was invalid.
@@ -154,6 +268,8 @@ pub(super) enum PlanError {
 	LegacyHost(Side),
 	#[error("candidate and reference bases must select the same campus or both select host routes")]
 	ScopeMismatch,
+	#[error("both legacy bases must use the same mount form: /v1/ or /edu.<college>/v1/")]
+	LegacyMountMismatch,
 	#[error("{route} has a parameterized path but no examples")]
 	NoExamples { route: String },
 	#[error("{route} has no value for path parameter {name}")]
@@ -162,8 +278,6 @@ pub(super) enum PlanError {
 	UnknownParameter { route: String, name: String },
 	#[error("{route} has an invalid URL path segment {segment:?}")]
 	PathSegment { route: String, segment: String },
-	#[error("{route} has an invalid JSON field selector {selector:?}")]
-	FieldSelector { route: String, selector: String },
 	#[error("{route} has an invalid legacy path")]
 	LegacyPath { route: String },
 	#[error("no comparable GET requests matched the route selection")]
@@ -187,11 +301,11 @@ pub(super) struct Comparison<'a> {
 	reference: Url,
 }
 
-/// A response as compared by this tool. Cache-Control max-age can vary only on
-/// marked routes. The other directives must still match. The `ETag` headers are compared
-/// directly except on routes with volatile JSON fields, where each tag is
-/// validated against its own original response bytes.
-#[derive(Debug, PartialEq, Eq)]
+/// A response as compared by this tool. On successful marked routes,
+/// Cache-Control max-age may differ by up to three seconds. Other directives
+/// must still match. On 200 responses with volatile JSON fields, each
+/// `ETag` is verified against its original bytes. Other tags compare directly.
+#[derive(Debug)]
 struct ResponseSnapshot {
 	status: StatusCode,
 	headers: HeaderMap,
@@ -237,14 +351,20 @@ pub(super) fn parse_base(side: Side, input: &str) -> Result<BaseAddress, PlanErr
 		"/edu.stolaf/v1" => Address::Legacy {
 			base: url,
 			campus: Campus::StOlaf,
+			mount: LegacyMount::CampusPrefix,
 		},
 		"/edu.carleton/v1" => Address::Legacy {
 			base: url,
 			campus: Campus::Carleton,
+			mount: LegacyMount::CampusPrefix,
 		},
 		"/v1" => {
 			let campus = legacy_campus(&url).ok_or(PlanError::LegacyHost(side))?;
-			Address::Legacy { base: url, campus }
+			Address::Legacy {
+				base: url,
+				campus,
+				mount: LegacyMount::BareHost,
+			}
 		}
 		_ => return Err(PlanError::BasePath(side)),
 	};
@@ -254,7 +374,8 @@ pub(super) fn parse_base(side: Side, input: &str) -> Result<BaseAddress, PlanErr
 /// Builds both request URLs for each selected GET example.
 ///
 /// # Errors
-/// Returns an error for inconsistent scopes, invalid examples, or an empty plan.
+/// Returns an error for inconsistent scopes or legacy mounts, invalid
+/// examples, or an empty plan.
 pub(super) fn plan<'a>(
 	inventory: &'a Inventory,
 	candidate: &BaseAddress,
@@ -264,6 +385,13 @@ pub(super) fn plan<'a>(
 	let scope = candidate.0.scope();
 	if scope != reference.0.scope() {
 		return Err(PlanError::ScopeMismatch);
+	}
+	if let (Address::Legacy { mount: left, .. }, Address::Legacy { mount: right, .. }) =
+		(&candidate.0, &reference.0)
+	{
+		if left != right {
+			return Err(PlanError::LegacyMountMismatch);
+		}
 	}
 	let mut comparisons = Vec::new();
 	for route in &inventory.routes {
@@ -302,17 +430,6 @@ enum FetchError {
 	Link(Url),
 }
 
-fn single_legacy<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Option<String>, D::Error> {
-	let mut paths = Vec::<String>::deserialize(decoder)?.into_iter();
-	let path = paths.next();
-	if paths.next().is_some() {
-		return Err(serde::de::Error::custom(
-			"expected at most one legacy alias",
-		));
-	}
-	Ok(path)
-}
-
 fn validate_base(side: Side, url: &Url) -> Result<(), PlanError> {
 	if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
 		return Err(PlanError::Scheme(side));
@@ -337,32 +454,28 @@ fn legacy_campus(url: &Url) -> Option<Campus> {
 impl Address {
 	fn scope(&self) -> Scope {
 		match self {
-			Self::Host { .. } => Scope::Host(HostScope::Host),
+			Self::Host { .. } => Scope::Host,
 			Self::Campus { campus, .. } | Self::Legacy { campus, .. } => Scope::Campus(*campus),
 		}
 	}
 
 	fn template<'a>(&self, route: &'a InventoryRoute) -> Result<Option<&'a str>, PlanError> {
-		match self {
-			Self::Host { .. } | Self::Campus { .. } if route.legacy_only => Ok(None),
-			Self::Host { .. } | Self::Campus { .. } => Ok(Some(&route.path)),
-			Self::Legacy { .. } => {
-				let versioned = if route.legacy_only {
-					Some(route.path.as_str())
-				} else {
-					route.legacy.as_deref()
-				};
-				versioned
-					.map(|path| {
-						path
-							.strip_prefix("/v1/")
-							.ok_or_else(|| PlanError::LegacyPath {
-								route: route.id.clone(),
-							})
-					})
-					.transpose()
-			}
+		if !matches!(self, Self::Legacy { .. }) {
+			return Ok(
+				(!matches!(route.availability, Availability::LegacyOnly)).then_some(route.path.as_str()),
+			);
 		}
+		let versioned = match &route.availability {
+			Availability::Campus => return Ok(None),
+			Availability::CampusAndLegacy(path) => path,
+			Availability::LegacyOnly => &route.path,
+		};
+		versioned
+			.strip_prefix("/v1/")
+			.map(Some)
+			.ok_or_else(|| PlanError::LegacyPath {
+				route: route.id.clone(),
+			})
 	}
 
 	fn url(&self) -> &Url {
@@ -375,7 +488,9 @@ impl Address {
 
 fn route_matches(route: &InventoryRoute, filter: Option<&str>) -> bool {
 	filter.is_none_or(|name| {
-		name == route.id || name == route.path || route.legacy.as_deref() == Some(name)
+		name == route.id
+			|| name == route.path
+			|| matches!(&route.availability, Availability::CampusAndLegacy(path) if path == name)
 	})
 }
 
@@ -391,12 +506,6 @@ impl InventoryRoute {
 		else {
 			return Ok(());
 		};
-		for selector in &self.volatile_json_fields {
-			validate_selector(selector).ok_or_else(|| PlanError::FieldSelector {
-				route: self.id.clone(),
-				selector: selector.clone(),
-			})?;
-		}
 		let default = RequestExample::default();
 		let examples = self.examples_or_default(&default, candidate_path, reference_path)?;
 		for example in examples {
@@ -489,18 +598,6 @@ fn path_parameter_names(path: &str) -> impl Iterator<Item = &str> {
 	path.split('/').filter_map(|part| part.strip_prefix(':'))
 }
 
-fn validate_selector(selector: &str) -> Option<()> {
-	fn property(name: &str) -> bool {
-		!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-	}
-
-	match selector.split_once("[*].") {
-		Some((array, field)) if property(array) && property(field) => Some(()),
-		None if property(selector) => Some(()),
-		_ => None,
-	}
-}
-
 impl ResponseSnapshot {
 	fn new(
 		url: &Url,
@@ -509,11 +606,11 @@ impl ResponseSnapshot {
 		raw_headers: &HeaderMap,
 		bytes: bytes::Bytes,
 	) -> Result<Self, FetchError> {
-		let check_etag = !route.volatile_json_fields.is_empty();
+		let check_etag = status == StatusCode::OK && !route.volatile_json_fields.is_empty();
 		if check_etag {
-			verify_etag(url, status, raw_headers, &bytes)?;
+			verify_etag(url, raw_headers, &bytes)?;
 		}
-		let headers = compare_headers(url, route, status, raw_headers, check_etag)?;
+		let headers = compare_headers(url, raw_headers, check_etag)?;
 		let body = match serde_json::from_slice::<Value>(&bytes) {
 			Ok(mut value) => {
 				for selector in &route.volatile_json_fields {
@@ -550,12 +647,7 @@ impl fmt::Display for ResponseSnapshot {
 	}
 }
 
-fn verify_etag(
-	url: &Url,
-	status: StatusCode,
-	headers: &HeaderMap,
-	bytes: &[u8],
-) -> Result<(), FetchError> {
+fn verify_etag(url: &Url, headers: &HeaderMap, bytes: &[u8]) -> Result<(), FetchError> {
 	let mut etags = headers.get_all(ETAG).into_iter();
 	if let Some(tag) = etags.next() {
 		let digest = ring::digest::digest(&ring::digest::SHA256, bytes);
@@ -567,13 +659,11 @@ fn verify_etag(
 		if tag == expected.as_str() && etags.next().is_none() {
 			return Ok(());
 		}
-	} else if status != StatusCode::OK {
-		return Ok(());
 	}
 	Err(FetchError::ETag(url.clone()))
 }
 
-fn normalize_field(body: &mut Value, selector: &str) {
+fn normalize_field(body: &mut Value, selector: &FieldSelector) {
 	fn normalize(value: &mut Value) {
 		match value {
 			Value::String(text) => text.clear(),
@@ -582,26 +672,23 @@ fn normalize_field(body: &mut Value, selector: &str) {
 		}
 	}
 
-	if let Some((array, field)) = selector.split_once("[*].") {
-		if let Some(items) = body.get_mut(array).and_then(Value::as_array_mut) {
-			for item in items {
-				if let Some(value) = item.get_mut(field) {
+	match selector {
+		FieldSelector::Field(field) => {
+			if let Some(value) = body.get_mut(field) {
+				normalize(value);
+			}
+		}
+		FieldSelector::EachInArray { array, field } => {
+			if let Some(items) = body.get_mut(array).and_then(Value::as_array_mut) {
+				for value in items.iter_mut().filter_map(|item| item.get_mut(field)) {
 					normalize(value);
 				}
 			}
 		}
-	} else if let Some(value) = body.get_mut(selector) {
-		normalize(value);
 	}
 }
 
-fn compare_headers(
-	url: &Url,
-	route: &InventoryRoute,
-	status: StatusCode,
-	raw: &HeaderMap,
-	check_etag: bool,
-) -> Result<HeaderMap, FetchError> {
+fn compare_headers(url: &Url, raw: &HeaderMap, check_etag: bool) -> Result<HeaderMap, FetchError> {
 	let mut headers = HeaderMap::new();
 	for name in [
 		CONTENT_TYPE,
@@ -609,15 +696,13 @@ fn compare_headers(
 		ETAG,
 		CACHE_CONTROL,
 		LINK,
+		reqwest::header::HeaderName::from_static("cache-status"),
 		reqwest::header::HeaderName::from_static("x-wp-total"),
 		reqwest::header::HeaderName::from_static("x-wp-totalpages"),
 	] {
 		for value in raw.get_all(&name) {
 			let normalized = match name {
 				ETAG if check_etag => continue,
-				CACHE_CONTROL if status == StatusCode::OK && route.max_age_from_request_time => {
-					normalize_max_age(value)
-				}
 				LINK => normalize_link(url, value)?,
 				_ => value.clone(),
 			};
@@ -627,34 +712,101 @@ fn compare_headers(
 	Ok(headers)
 }
 
-fn normalize_max_age(header: &HeaderValue) -> HeaderValue {
-	let Ok(text) = header.to_str() else {
-		return header.clone();
-	};
-	let normalized = text
-		.split(',')
-		.map(|directive| {
-			if let Some((name, age)) = directive.trim().split_once('=') {
-				if name.eq_ignore_ascii_case("max-age") && age.trim().parse::<u64>().is_ok() {
-					return "max-age=<variable>";
+const MAX_AGE_TOLERANCE_SECONDS: u64 = 3;
+
+fn headers_match(
+	candidate: &ResponseSnapshot,
+	reference: &ResponseSnapshot,
+	route: &InventoryRoute,
+) -> bool {
+	if candidate.headers == reference.headers {
+		return true;
+	}
+	if !route.max_age_from_request_time
+		|| candidate.status != StatusCode::OK
+		|| reference.status != StatusCode::OK
+		|| candidate.headers.len() != reference.headers.len()
+	{
+		return false;
+	}
+	candidate.headers.keys().all(|name| {
+		let left = candidate.headers.get_all(name);
+		let right = reference.headers.get_all(name);
+		if name == CACHE_CONTROL {
+			left.iter().count() == right.iter().count()
+				&& left
+					.iter()
+					.zip(right.iter())
+					.all(|(a, b)| cache_control_matches(a, b))
+		} else {
+			left.iter().eq(right.iter())
+		}
+	})
+}
+
+/// Extract the single numeric max-age value while retaining the exact bytes
+/// of the rest of the header. Commas inside quoted directives are data.
+fn max_age_parts(header: &HeaderValue) -> Option<(&str, u64, &str)> {
+	let text = header.to_str().ok()?;
+	let mut quoted = false;
+	let mut escaped = false;
+	let directives = text.split_inclusive(|c| {
+		let delimiter = c == ',' && !quoted;
+		if escaped {
+			escaped = false;
+		} else if c == '\\' && quoted {
+			escaped = true;
+		} else if c == '"' {
+			quoted = !quoted;
+		}
+		delimiter
+	});
+	let mut offset = 0;
+	let mut found = None;
+	for directive in directives {
+		if let Some((name, value)) = directive.trim_end_matches(',').split_once('=') {
+			if name.trim().eq_ignore_ascii_case("max-age") {
+				let value_trimmed = value.trim();
+				let digits = if let Some(quoted) = value_trimmed.strip_prefix('"') {
+					quoted.strip_suffix('"')?
+				} else {
+					value_trimmed
+				};
+				if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) || found.is_some() {
+					return None;
 				}
+				let start = offset + name.len() + 1 + value.find(digits)?;
+				let end = start + digits.len();
+				found = Some((text.get(..start)?, digits.parse().ok()?, text.get(end..)?));
 			}
-			directive.trim()
-		})
-		.collect::<Vec<_>>()
-		.join(", ");
-	HeaderValue::from_str(&normalized).unwrap_or_else(|_| header.clone())
+		}
+		offset += directive.len();
+	}
+	found
+}
+
+fn cache_control_matches(candidate: &HeaderValue, reference: &HeaderValue) -> bool {
+	if candidate == reference {
+		return true;
+	}
+	match (max_age_parts(candidate), max_age_parts(reference)) {
+		(Some((c_prefix, c_age, c_suffix)), Some((r_prefix, r_age, r_suffix))) => {
+			c_prefix == r_prefix
+				&& c_suffix == r_suffix
+				&& c_age.abs_diff(r_age) <= MAX_AGE_TOLERANCE_SECONDS
+		}
+		_ => false,
+	}
 }
 
 fn normalize_link(url: &Url, header: &HeaderValue) -> Result<HeaderValue, FetchError> {
 	let invalid = || FetchError::Link(url.clone());
-	let mut links = header
+	let links = header
 		.to_str()
 		.map_err(|_| invalid())?
 		.split(", ")
 		.map(|link| normalized_link_target(url, link).ok_or_else(invalid))
 		.collect::<Result<Vec<_>, _>>()?;
-	links.sort_unstable();
 	HeaderValue::from_str(&links.join(", ")).map_err(|_| invalid())
 }
 
@@ -669,6 +821,7 @@ fn normalized_link_target(request: &Url, link: &str) -> Option<String> {
 	if !matches!(rel, "first" | "prev" | "next" | "last") {
 		return None;
 	}
+	let (_, query) = target.split_once('?')?;
 	let target = request.join(target).ok()?;
 	if target.origin() != request.origin()
 		|| target.path() != request.path()
@@ -678,11 +831,6 @@ fn normalized_link_target(request: &Url, link: &str) -> Option<String> {
 	{
 		return None;
 	}
-	let mut pairs: Vec<_> = target.query_pairs().collect();
-	pairs.sort_unstable();
-	let query = url::form_urlencoded::Serializer::new(String::new())
-		.extend_pairs(pairs)
-		.finish();
 	Some(format!("<{query}>; rel=\"{rel}\""))
 }
 
@@ -744,7 +892,8 @@ fn report_request_failures(
 	.zip(results)
 	{
 		if let Err(error) = result {
-			writeln!(out, "{} {side} {url}: {error}", entry.route.id)?;
+			write!(out, "{} {side} {url}: ", entry.route.id)?;
+			write_error_chain(&mut out, &error)?;
 		}
 	}
 	Ok(())
@@ -764,7 +913,10 @@ fn report_pair(
 		candidate.status.as_u16(),
 		reference.status.as_u16()
 	)?;
-	if candidate == reference {
+	if candidate.status == reference.status
+		&& candidate.body == reference.body
+		&& headers_match(candidate, reference, entry.route)
+	{
 		return Ok(false);
 	}
 	let reference_text = reference.to_string();
@@ -778,6 +930,20 @@ fn report_pair(
 			.header(entry.reference.as_str(), entry.candidate.as_str())
 	)?;
 	Ok(true)
+}
+
+/// Writes an error and each nested cause to the same diagnostic stream.
+///
+/// # Errors
+/// Returns an error if the stream cannot be written.
+pub(super) fn write_error_chain(mut out: impl Write, error: &dyn StdError) -> io::Result<()> {
+	writeln!(out, "{error}")?;
+	let mut cause = error.source();
+	while let Some(error) = cause {
+		writeln!(out, "  caused by {error}")?;
+		cause = error.source();
+	}
+	Ok(())
 }
 
 #[cfg(test)]

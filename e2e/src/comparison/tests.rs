@@ -22,7 +22,7 @@ fn plans_every_get_route_for_host_and_both_campuses() {
 		let prefixed = base(&format!("http://localhost:8080/{campus}/v1/"));
 		let historical = base(&format!("https://{host}.example/v1"));
 		let modern_cases = plan(&inventory, &modern, &modern, None).expect("modern plan");
-		let legacy_cases = plan(&inventory, &prefixed, &historical, None).expect("legacy plan");
+		let legacy_cases = plan(&inventory, &prefixed, &prefixed, None).expect("legacy plan");
 
 		for route in inventory
 			.routes
@@ -31,13 +31,13 @@ fn plans_every_get_route_for_host_and_both_campuses() {
 		{
 			assert_eq!(
 				modern_cases.iter().any(|case| case.route.id == route.id),
-				!route.legacy_only,
+				!matches!(route.availability, Availability::LegacyOnly),
 				"{}",
 				route.id
 			);
 			assert_eq!(
 				legacy_cases.iter().any(|case| case.route.id == route.id),
-				route.legacy_only || route.legacy.is_some(),
+				!matches!(route.availability, Availability::Campus),
 				"{}",
 				route.id
 			);
@@ -46,17 +46,25 @@ fn plans_every_get_route_for_host_and_both_campuses() {
 		let legacy_prefix = format!("/{campus}/v1/");
 		for entry in &legacy_cases {
 			assert!(entry.candidate.path().starts_with(&legacy_prefix));
-			assert!(entry.reference.path().starts_with("/v1/"));
+			assert!(entry.reference.path().starts_with(&legacy_prefix));
 			assert!(!entry.candidate.path().contains("/v1/v1/"));
 		}
 
-		let listings =
-			plan(&inventory, &prefixed, &historical, Some("/v1/routes")).expect("legacy listing");
-		let [listing] = listings.as_slice() else {
-			panic!("expected exactly one legacy listing");
-		};
-		assert_eq!(listing.candidate.path(), format!("/{campus}/v1/routes"));
-		assert_eq!(listing.reference.path(), "/v1/routes");
+		for (base, path) in [
+			(&prefixed, format!("/{campus}/v1/routes")),
+			(&historical, "/v1/routes".to_owned()),
+		] {
+			let listings = plan(&inventory, base, base, Some("/v1/routes")).expect("legacy listing");
+			let [listing] = listings.as_slice() else {
+				panic!("expected exactly one legacy listing");
+			};
+			assert_eq!(listing.candidate.path(), path);
+			assert_eq!(listing.reference.path(), path);
+		}
+		assert!(matches!(
+			plan(&inventory, &prefixed, &historical, None),
+			Err(PlanError::LegacyMountMismatch)
+		));
 		assert!(matches!(
 			plan(&inventory, &modern, &modern, Some("/v1/routes")),
 			Err(PlanError::NoMatchingRoutes)
@@ -98,6 +106,21 @@ fn a_bad_inventory_cannot_silently_drop_a_route() {
 		1
 	))
 	.is_err());
+
+	// Mutate the first legacy-only row rather than a host route's empty alias.
+	let (before, row) = input
+		.split_once("legacy_only = true")
+		.expect("legacy-only row");
+	let conflicting_alias = format!(
+		"{before}legacy_only = true{}",
+		row.replacen("legacy = []", "legacy = ['/v1/routes']", 1)
+	);
+	assert!(toml::from_str::<Inventory>(&conflicting_alias).is_err());
+	let invalid_selector = input.replacen("postings[*].firstSeenAt", "postings[0].firstSeenAt", 1);
+	assert_ne!(invalid_selector, input);
+	assert!(toml::from_str::<Inventory>(&invalid_selector).is_err());
+	let unknown_campus = input.replacen("campus = \"edu.stolaf\"", "campus = \"edu.other\"", 1);
+	assert!(toml::from_str::<Inventory>(&unknown_campus).is_err());
 
 	let mut inventory = load_inventory().expect("inventory");
 	let record = inventory
@@ -142,12 +165,12 @@ fn compares_links_after_validating_their_request_paths() {
 	let legacy =
 		Url::parse("https://stolaf.example/v1/streams/search?query=choir&count=1").expect("legacy URL");
 	let campus_link = HeaderValue::from_static(
-		"</edu.stolaf/streams/search?query=choir&offset=1&count=1>; rel=\"next\"",
+		"</edu.stolaf/streams/search?query=choir&count=1&offset=1>; rel=\"next\"",
 	);
 	let legacy_link =
-		HeaderValue::from_static("</v1/streams/search?count=1&query=choir&offset=1>; rel=\"next\"");
+		HeaderValue::from_static("</v1/streams/search?query=choir&count=1&offset=1>; rel=\"next\"");
 	let changed_rel =
-		HeaderValue::from_static("</v1/streams/search?count=1&query=choir&offset=1>; rel=\"last\"");
+		HeaderValue::from_static("</v1/streams/search?query=choir&count=1&offset=1>; rel=\"last\"");
 	assert_eq!(
 		normalize_link(&campus, &campus_link).expect("campus Link"),
 		normalize_link(&legacy, &legacy_link).expect("legacy Link")
@@ -157,15 +180,57 @@ fn compares_links_after_validating_their_request_paths() {
 		normalize_link(&legacy, &legacy_link).expect("next Link")
 	);
 	assert!(normalize_link(&campus, &legacy_link).is_err());
+	let reordered_query =
+		HeaderValue::from_static("</v1/streams/search?count=1&query=choir&offset=1>; rel=\"next\"");
+	assert_ne!(
+		normalize_link(&legacy, &legacy_link).expect("next Link"),
+		normalize_link(&legacy, &reordered_query).expect("reordered query")
+	);
+	let ordered_links = HeaderValue::from_static(
+        "</v1/streams/search?query=choir&count=1&offset=1>; rel=\"next\", </v1/streams/search?query=choir&count=1&offset=2>; rel=\"last\"",
+    );
+	let reversed_links = HeaderValue::from_static(
+        "</v1/streams/search?query=choir&count=1&offset=2>; rel=\"last\", </v1/streams/search?query=choir&count=1&offset=1>; rel=\"next\"",
+    );
+	assert_ne!(
+		normalize_link(&legacy, &ordered_links).expect("ordered links"),
+		normalize_link(&legacy, &reversed_links).expect("reversed links")
+	);
 }
 
 #[test]
-fn preserves_the_other_cache_control_directives() {
-	let a = HeaderValue::from_static("public, max-age=500, stale-if-error=60");
-	let b = HeaderValue::from_static("public, max-age=490, stale-if-error=60");
-	let c = HeaderValue::from_static("public, max-age=490, stale-if-error=90");
-	assert_eq!(normalize_max_age(&a), normalize_max_age(&b));
-	assert_ne!(normalize_max_age(&a), normalize_max_age(&c));
+fn only_allows_small_max_age_differences_for_marked_successes() {
+	let inventory = load_inventory().expect("inventory");
+	let marked = inventory
+		.routes
+		.iter()
+		.find(|route| route.id == "edu.stolaf/food/menu/:cafeId")
+		.expect("menu route");
+	let unmarked = inventory
+		.routes
+		.iter()
+		.find(|route| route.id == "edu.stolaf/streams/search")
+		.expect("search route");
+	let snapshot = |status, cache_control| {
+		let mut headers = HeaderMap::new();
+		headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache_control));
+		ResponseSnapshot {
+			status,
+			headers,
+			body: ResponseBody::Bytes(bytes::Bytes::new()),
+		}
+	};
+	let age_600 = snapshot(StatusCode::OK, "public, max-age=600");
+	let age_597 = snapshot(StatusCode::OK, "public, max-age=597");
+	let fallback = snapshot(StatusCode::OK, "public, max-age=60");
+	let private = snapshot(StatusCode::OK, "private, max-age=597");
+	assert!(headers_match(&age_600, &age_597, marked));
+	assert!(!headers_match(&age_600, &fallback, marked));
+	assert!(!headers_match(&age_600, &private, marked));
+	assert!(!headers_match(&age_600, &age_597, unmarked));
+	let error_60 = snapshot(StatusCode::BAD_GATEWAY, "public, max-age=60");
+	let error_59 = snapshot(StatusCode::BAD_GATEWAY, "public, max-age=59");
+	assert!(!headers_match(&error_60, &error_59, marked));
 }
 
 #[test]
@@ -175,7 +240,9 @@ fn normalizes_posting_timestamps_without_hiding_absence_or_null() {
 		{"detailUpdatedAt":null},
 		{}
 	]});
-	normalize_field(&mut body, "postings[*].detailUpdatedAt");
+	let selector =
+		FieldSelector::try_from("postings[*].detailUpdatedAt".to_owned()).expect("selector");
+	normalize_field(&mut body, &selector);
 	assert_eq!(
 		body,
 		serde_json::json!({"postings":[
@@ -195,8 +262,102 @@ fn checks_volatile_route_etags_against_original_bytes() {
 		ETAG,
 		HeaderValue::from_static("\"ungWv48Bz-pBQUDeXa4iI7AD\""),
 	);
-	assert!(verify_etag(&url, StatusCode::OK, &headers, b"abc").is_ok());
-	assert!(verify_etag(&url, StatusCode::OK, &headers, b"def").is_err());
-	assert!(verify_etag(&url, StatusCode::OK, &HeaderMap::new(), b"abc").is_err());
-	assert!(verify_etag(&url, StatusCode::NOT_FOUND, &HeaderMap::new(), b"abc").is_ok());
+	assert!(verify_etag(&url, &headers, b"abc").is_ok());
+	assert!(verify_etag(&url, &headers, b"def").is_err());
+	assert!(verify_etag(&url, &HeaderMap::new(), b"abc").is_err());
+}
+
+#[test]
+fn compares_etags_directly_on_error_responses() {
+	let inventory = load_inventory().expect("inventory");
+	let route = inventory
+		.routes
+		.iter()
+		.find(|route| route.id == "edu.stolaf/bonapp/:cafeId")
+		.expect("BonApp route");
+	let url = Url::parse("https://example.org/edu.stolaf/bonapp/261").expect("URL");
+	let snapshot = |headers: &HeaderMap| {
+		ResponseSnapshot::new(
+			&url,
+			route,
+			StatusCode::NOT_FOUND,
+			headers,
+			bytes::Bytes::from_static(b"not found"),
+		)
+		.expect("404 snapshot")
+	};
+	let missing = HeaderMap::new();
+	let mut tagged = HeaderMap::new();
+	tagged.insert(ETAG, HeaderValue::from_static("\"error-tag\""));
+	assert!(!headers_match(
+		&snapshot(&missing),
+		&snapshot(&tagged),
+		route
+	));
+	let first_tag = snapshot(&tagged);
+	tagged.insert(ETAG, HeaderValue::from_static("\"other-error-tag\""));
+	assert!(!headers_match(&first_tag, &snapshot(&tagged), route));
+}
+
+#[test]
+fn dropping_cache_status_changes_the_comparison() {
+	let inventory = load_inventory().expect("inventory");
+	let route = inventory
+		.routes
+		.iter()
+		.find(|route| route.id == "edu.stolaf/news/mess/wp/v2/:resource")
+		.expect("WordPress route");
+	let url = Url::parse("https://example.org/edu.stolaf/news/mess/wp/v2/posts").expect("URL");
+	let snapshot = |headers: &HeaderMap| {
+		ResponseSnapshot::new(
+			&url,
+			route,
+			StatusCode::OK,
+			headers,
+			bytes::Bytes::from_static(b"[]"),
+		)
+		.expect("WordPress snapshot")
+	};
+	let missing = HeaderMap::new();
+	let mut stale = HeaderMap::new();
+	stale.insert(
+		"cache-status",
+		HeaderValue::from_static("ccc-server; hit; detail=stale"),
+	);
+	assert!(!headers_match(
+		&snapshot(&missing),
+		&snapshot(&stale),
+		route
+	));
+}
+
+#[test]
+fn reports_nested_error_causes() {
+	#[derive(Debug, Error)]
+	#[error("{message}")]
+	struct TestError<'a> {
+		message: &'a str,
+		#[source]
+		cause: Option<&'static TestError<'static>>,
+	}
+
+	static ROOT: TestError<'static> = TestError {
+		message: "connection refused",
+		cause: None,
+	};
+	static MIDDLE: TestError<'static> = TestError {
+		message: "connection failed",
+		cause: Some(&ROOT),
+	};
+	let request = TestError {
+		message: "request failed",
+		cause: Some(&MIDDLE),
+	};
+	let mut output = Vec::new();
+	write_error_chain(&mut output, &request).expect("diagnostic");
+	let text = String::from_utf8(output).expect("UTF-8 diagnostic");
+	assert_eq!(
+		text,
+		"request failed\n  caused by connection failed\n  caused by connection refused\n"
+	);
 }

@@ -113,7 +113,11 @@ Pass the candidate base first and the reference base second. Match the base
 paths to the addresses you want to compare. An origin selects host routes,
 a base ending in `/edu.stolaf/` or `/edu.carleton/` selects campus routes,
 and a base ending in `/v1/` selects legacy routes. On localhost, use
-`/edu.stolaf/v1/` or `/edu.carleton/v1/` to select a legacy campus.
+`/edu.stolaf/v1/` or `/edu.carleton/v1/` to select a legacy campus. Use
+the same prefix on the reference base, for example
+`https://stolaf.api.frogpond.tech/edu.stolaf/v1/`. A legacy route listing
+includes the mount in each listed path, so the runner requires matching
+legacy mount forms.
 
 ```sh
 mise run e2e -- http://127.0.0.1:8080/ http://127.0.0.1:8080/ /ping

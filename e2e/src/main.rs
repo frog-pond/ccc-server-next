@@ -8,7 +8,7 @@ use std::{
 	time::Duration,
 };
 
-use comparison::{compare, load_inventory, parse_base, plan, Side};
+use comparison::{compare, load_inventory, parse_base, plan, write_error_chain, Side};
 use reqwest::{redirect::Policy, Client};
 use thiserror::Error;
 
@@ -48,7 +48,7 @@ async fn main() -> ExitCode {
 		Ok(true) => ExitCode::SUCCESS,
 		Ok(false) => ExitCode::FAILURE,
 		Err(error) => {
-			if writeln!(io::stderr().lock(), "{error}").is_err() {
+			if write_error_chain(io::stderr().lock(), &error).is_err() {
 				return ExitCode::FAILURE;
 			}
 			ExitCode::FAILURE
