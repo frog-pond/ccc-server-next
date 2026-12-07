@@ -14,10 +14,17 @@ use http::{Request, Response};
 use reqwest::{redirect::Policy, ClientBuilder, Proxy};
 use trifecta_client::Client;
 
-/// Sends requests through reqwest with redirects and automatic retries disabled.
+/// Sends requests through reqwest with redirects and its retry policy disabled.
+///
+/// Hyper can still resend a request that had not started on a stale pooled
+/// connection.
 ///
 /// Sending requires a Tokio runtime with I/O and time enabled. Polling a send
 /// outside a Tokio runtime returns [`Error::NoRuntime`].
+///
+/// # Panics
+///
+/// Sending can panic on a Tokio runtime without I/O and time enabled.
 #[derive(Clone)]
 pub struct ReqwestClient {
 	client: reqwest::Client,
@@ -34,7 +41,7 @@ impl fmt::Debug for ReqwestClient {
 impl ReqwestClient {
 	/// Builds a transport from the entry point's settings.
 	///
-	/// Disables redirects, automatic retries, system proxy discovery, and
+	/// Disables redirects, reqwest’s retry policy, system proxy discovery, and
 	/// connection-level tracing, which could include credential headers.
 	/// The entry point passes any proxies explicitly in `proxies`, in
 	/// matching order. Proxy rules previously set on the builder are cleared.
@@ -69,6 +76,11 @@ impl Client for ReqwestClient {
 	type Response = Response<Bytes>;
 	type Error = Error;
 
+	/// Sends an HTTP request and buffers the complete response.
+	///
+	/// # Panics
+	///
+	/// Panics if the active Tokio runtime lacks I/O or time support.
 	async fn send(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
 		tokio::runtime::Handle::try_current().map_err(|_| Error::NoRuntime)?;
 

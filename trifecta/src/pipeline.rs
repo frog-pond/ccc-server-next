@@ -25,7 +25,7 @@ pub(crate) trait Run<P, T, E>: MaybeSend + MaybeSync {
 
 /// Chooses an assembled operation from a set it owns, without doing I/O.
 ///
-/// A campus's `/news/:name` route uses the feed name to choose a `WordPress` or
+/// A campus's `/news/:name` route will use the feed name to choose a `WordPress` or
 /// RSS operation. Both operations return the same feed items type.
 pub trait Selector<P, T, E>: MaybeSend + MaybeSync {
 	/// Borrows the operation to run for the prepared request.

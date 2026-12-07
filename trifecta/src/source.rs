@@ -26,6 +26,25 @@ impl<R, E> Fetched<R, E> {
 	}
 }
 
+/// A source failure and the errors it tolerated before it failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failed<E> {
+	/// The terminal source error that stopped the fetch.
+	pub cause: E,
+	/// Source errors for omitted parts, in encounter order.
+	pub tolerated: Vec<E>,
+}
+
+impl<E> Failed<E> {
+	/// Records a source failure with no previously tolerated errors.
+	pub fn new(cause: E) -> Self {
+		Self {
+			cause,
+			tolerated: Vec::new(),
+		}
+	}
+}
+
 /// Fetches upstream data for the application's prepared request `P`.
 ///
 /// A source holds only its settings. It borrows the pipeline's client `C`
@@ -42,11 +61,15 @@ pub trait Source<P, C: Client>: MaybeSend + MaybeSync {
 	///
 	/// # Errors
 	///
-	/// Returns the source's error if a required part of the response cannot be
-	/// obtained or used. Errors the source can tolerate are recorded in [`Fetched`].
+	/// Returns [`Failed`] if a required part cannot be obtained or used. Both
+	/// [`Fetched`] and [`Failed`] retain previously tolerated errors.
+	#[expect(
+		clippy::type_complexity,
+		reason = "The signature shows the distinct success and failure records returned to the pipeline"
+	)]
 	fn fetch(
 		&self,
 		client: &C,
 		request: &P,
-	) -> impl Future<Output = Result<Fetched<Self::Response, Self::Error>, Self::Error>> + MaybeSend;
+	) -> impl Future<Output = Result<Fetched<Self::Response, Self::Error>, Failed<Self::Error>>> + MaybeSend;
 }

@@ -11,7 +11,7 @@ The rules are in `docs/review/rubric.md`, and how the server is meant to be buil
 
 Run `git diff --stat <base>...HEAD`, where `<base>` is the pull request's base branch (for a stacked pull request, not `rearchitecture`). The change gets the **thorough** review if it does any of these:
 
-- changes something public in `trifecta/`: a trait, a public type or a signature;
+- changes something public in `trifecta/` or `trifecta-client/`: a trait, a public type or a signature;
 - adds a crate, adds an outside dependency, or changes which workspace crate depends on which;
 - touches a cache backend, the freshness rules, or code specific to the Docker build or the Worker build;
 - changes an error enum used by more than one crate, or the name of a recorded event or one of its fields;

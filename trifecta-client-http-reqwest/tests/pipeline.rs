@@ -24,7 +24,7 @@ use tokio::{
 };
 use trifecta::{
 	operation::{Operation, Outcome},
-	source::{Fetched, Source},
+	source::{Failed, Fetched, Source},
 	transform::Transform,
 	uncached::Pipeline,
 };
@@ -72,13 +72,20 @@ where
 	type Response = Bytes;
 	type Error = FetchError<C::Error>;
 
-	async fn fetch(&self, client: &C, url: &Uri) -> Result<Fetched<Bytes, Self::Error>, Self::Error> {
+	async fn fetch(
+		&self,
+		client: &C,
+		url: &Uri,
+	) -> Result<Fetched<Bytes, Self::Error>, Failed<Self::Error>> {
 		let request = Request::get(url.clone())
 			.body(())
-			.map_err(FetchError::Request)?;
-		let response = client.send(request).await.map_err(FetchError::Client)?;
+			.map_err(|error| Failed::new(FetchError::Request(error)))?;
+		let response = client
+			.send(request)
+			.await
+			.map_err(|error| Failed::new(FetchError::Client(error)))?;
 		if !response.status().is_success() {
-			return Err(FetchError::Status(response.status()));
+			return Err(Failed::new(FetchError::Status(response.status())));
 		}
 		Ok(Fetched::new(response.into_body()))
 	}

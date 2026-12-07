@@ -14,9 +14,9 @@ use trifecta_client::{Client, MaybeSend};
 use wasm_bindgen_test::wasm_bindgen_test;
 
 use crate::{
-	operation::{CacheStatus, Error, Operation, ToleratedFailure},
+	operation::{CacheStatus, Error, Failure, Operation, ToleratedFailure},
 	pipeline::Selector,
-	source::{Fetched, Source},
+	source::{Failed, Fetched, Source},
 	transform::Transform,
 	uncached::Pipeline,
 };
@@ -58,6 +58,7 @@ enum FetchResult {
 	Success,
 	WithToleratedFailure,
 	Failed,
+	FailedAfterToleratingFailure,
 }
 
 struct TestSource {
@@ -73,7 +74,7 @@ impl Source<u8, NoTransport> for TestSource {
 		&self,
 		_: &NoTransport,
 		request: &u8,
-	) -> impl Future<Output = Result<Fetched<u8, StageError>, StageError>> + MaybeSend {
+	) -> impl Future<Output = Result<Fetched<u8, StageError>, Failed<StageError>>> + MaybeSend {
 		self.calls.fetch.fetch_add(1, Ordering::Relaxed);
 		core::future::ready(match self.result {
 			FetchResult::Success => Ok(Fetched::new(*request)),
@@ -81,7 +82,11 @@ impl Source<u8, NoTransport> for TestSource {
 				response: *request,
 				tolerated: vec![StageError::Optional],
 			}),
-			FetchResult::Failed => Err(StageError::Source),
+			FetchResult::Failed => Err(Failed::new(StageError::Source)),
+			FetchResult::FailedAfterToleratingFailure => Err(Failed {
+				cause: StageError::Source,
+				tolerated: vec![StageError::Optional],
+			}),
 		})
 	}
 }
@@ -169,12 +174,28 @@ fn source_failure_prevents_transform() {
 	let calls = Calls::default();
 	let error =
 		complete(operation(FetchResult::Failed, &calls).perform(3)).expect_err("source fails");
-	assert!(matches!(error, Error::Source(StageError::Source)));
+	assert_eq!(error.failure, Failure::Source(StageError::Source));
+	assert_eq!(error.tolerated, []);
 	assert_eq!(
 		error.source().and_then(|cause| cause.downcast_ref()),
 		Some(&StageError::Source)
 	);
 	assert_eq!(calls.fetch.load(Ordering::Relaxed), 1);
+	assert_eq!(calls.transform.load(Ordering::Relaxed), 0);
+}
+
+#[wasm_bindgen_test(unsupported = test)]
+fn source_failure_preserves_earlier_tolerated_failures() {
+	let calls = Calls::default();
+	let operation = operation(FetchResult::FailedAfterToleratingFailure, &calls);
+	let error = complete(operation.perform_bypassing_cache(3)).expect_err("source fails");
+	assert_eq!(
+		error,
+		Error {
+			failure: Failure::Source(StageError::Source),
+			tolerated: vec![ToleratedFailure::Source(StageError::Optional)],
+		}
+	);
 	assert_eq!(calls.transform.load(Ordering::Relaxed), 0);
 }
 
@@ -185,8 +206,8 @@ fn transform_failure_preserves_its_cause_and_tolerated_source_failures() {
 		.expect_err("transform fails");
 	assert_eq!(
 		error,
-		Error::Transformation {
-			cause: StageError::Transform,
+		Error {
+			failure: Failure::Transformation(StageError::Transform),
 			tolerated: vec![ToleratedFailure::Source(StageError::Optional)],
 		}
 	);

@@ -8,7 +8,7 @@ use core::{error::Error, fmt};
 use trifecta_client::{Client, MaybeSend, MaybeSync};
 
 use crate::{
-	operation::{self, CacheStatus, Operation, Outcome, ToleratedFailure},
+	operation::{self, CacheStatus, Failure, Operation, Outcome, ToleratedFailure},
 	pipeline::{Run, RunFuture},
 	source::Source,
 	transform::Transform,
@@ -57,6 +57,15 @@ impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 	/// ) -> Operation<(), u8, Infallible> {
 	///     Pipeline::new(client, source, transform).into_operation()
 	/// }
+	/// ```
+	///
+	/// A source can retain a tolerated failure when a later request fails:
+	///
+	/// ```
+	/// use trifecta::source::Failed;
+	///
+	/// let failed = Failed { cause: "scores unavailable", tolerated: vec!["live stats unavailable"] };
+	/// assert_eq!(failed.tolerated, ["live stats unavailable"]);
 	/// ```
 	///
 	/// The transform must accept the source's response:
@@ -151,20 +160,26 @@ impl<C, S, X> Pipeline<C, S, X> {
 			.source
 			.fetch(&self.client, &request)
 			.await
-			.map_err(|error| operation::Error::Source(error.into()))?;
-		let tolerated = fetched
-			.tolerated
-			.into_iter()
-			.map(|error| ToleratedFailure::Source(error.into()))
-			.collect();
+			.map_err(|failed| operation::Error {
+				failure: Failure::Source(failed.cause.into()),
+				tolerated: source_failures(failed.tolerated),
+			})?;
+		let tolerated = source_failures(fetched.tolerated);
 		match self.transform.transform(&request, &fetched.response) {
 			Ok(value) => Ok(Outcome::new(value, cache_status, tolerated)),
-			Err(error) => Err(operation::Error::Transformation {
-				cause: error.into(),
+			Err(error) => Err(operation::Error {
+				failure: Failure::Transformation(error.into()),
 				tolerated,
 			}),
 		}
 	}
+}
+
+fn source_failures<S, E: From<S>>(failures: Vec<S>) -> Vec<ToleratedFailure<E>> {
+	failures
+		.into_iter()
+		.map(|error| ToleratedFailure::Source(error.into()))
+		.collect()
 }
 
 impl<C, S, X, P, T, E> Run<P, T, E> for Pipeline<C, S, X>

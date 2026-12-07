@@ -10,33 +10,37 @@ use trifecta_client::{MaybeSend, MaybeSync};
 
 use crate::pipeline::{Run, RunFuture, Selector};
 
-/// The stage that failed and its cause converted to the application's error.
+/// The terminal failure and every failure tolerated before it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Error<E> {
+pub struct Error<E> {
+	/// The stage and cause that stopped the operation.
+	pub failure: Failure<E>,
+	/// Earlier failures the operation tolerated, in encounter order.
+	pub tolerated: Vec<ToleratedFailure<E>>,
+}
+
+/// The failed stage and its cause converted to the application's error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure<E> {
 	/// The source could not fetch the data required for the conversion.
 	Source(E),
 	/// The transform could not convert the fetched response.
-	Transformation {
-		/// The terminal conversion error.
-		cause: E,
-		/// Failures the source tolerated before conversion, in encounter order.
-		tolerated: Vec<ToleratedFailure<E>>,
-	},
+	Transformation(E),
 }
 
-impl<E: fmt::Display> fmt::Display for Error<E> {
+impl<E> fmt::Display for Error<E> {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-		formatter.write_str(match self {
-			Self::Source(_) => "pipeline source failed",
-			Self::Transformation { .. } => "pipeline transform failed",
+		formatter.write_str(match self.failure {
+			Failure::Source(_) => "pipeline source failed",
+			Failure::Transformation(_) => "pipeline transform failed",
 		})
 	}
 }
 
 impl<E: StdError + 'static> StdError for Error<E> {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
-		match self {
-			Self::Source(error) | Self::Transformation { cause: error, .. } => Some(error),
+		match &self.failure {
+			Failure::Source(error) | Failure::Transformation(error) => Some(error),
 		}
 	}
 }
@@ -50,7 +54,7 @@ pub enum CacheStatus {
 	Bypassed,
 }
 
-/// A failure the operation recovered from while producing a value.
+/// A failure that did not stop the operation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToleratedFailure<E> {
 	/// The source continued after an optional part failed.
@@ -179,7 +183,8 @@ where
 	///
 	/// # Errors
 	///
-	/// Returns the first terminal source or transform error, with its stage.
+	/// Returns the terminal source or transform error with its stage and all
+	/// failures tolerated before it.
 	pub async fn perform(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
 		self.run.run(request).await
 	}
@@ -191,7 +196,8 @@ where
 	///
 	/// # Errors
 	///
-	/// Returns the first terminal source or transform error, with its stage.
+	/// Returns the terminal source or transform error with its stage and all
+	/// failures tolerated before it.
 	pub async fn perform_bypassing_cache(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
 		self.run.run_bypassing_cache(request).await
 	}

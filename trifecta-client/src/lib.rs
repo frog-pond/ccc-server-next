@@ -44,7 +44,10 @@ impl<T: ?Sized> MaybeSync for T {}
 /// Performs one request and returns the transport's complete response.
 ///
 /// Sources can use any client that implements the request and response types
-/// they need. Clients own the transport policy for the exchange.
+/// they need. HTTP clients must return redirects without following them. They
+/// return received responses regardless of status, including 304, 429, and
+/// 503, so the caller can handle conditional requests and backoff (#445).
+/// Transport errors must omit the request URL, including in nested causes.
 pub trait Client: MaybeSend + MaybeSync {
 	/// The prepared transport request, consumed when sent.
 	type Request;
@@ -53,6 +56,7 @@ pub trait Client: MaybeSend + MaybeSync {
 	type Response;
 
 	/// The transport failure returned when the response cannot be delivered.
+	/// A received response of any status is a response, not an error.
 	type Error: Error;
 
 	/// Sends one request and returns its response for the source to interpret.
