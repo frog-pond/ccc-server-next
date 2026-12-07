@@ -1,11 +1,18 @@
 pub mod trifecta_client_fixture_directory
 pub enum trifecta_client_fixture_directory::BuildError
+pub trifecta_client_fixture_directory::BuildError::DuplicateUrl(trifecta_client_fixture_directory::RequestedUrl)
 pub trifecta_client_fixture_directory::BuildError::InvalidPath(std::path::PathBuf)
+impl core::clone::Clone for trifecta_client_fixture_directory::BuildError
+pub fn trifecta_client_fixture_directory::BuildError::clone(&self) -> Self
+impl core::cmp::Eq for trifecta_client_fixture_directory::BuildError
+impl core::cmp::PartialEq for trifecta_client_fixture_directory::BuildError
+pub fn trifecta_client_fixture_directory::BuildError::eq(&self, &Self) -> bool
 impl core::error::Error for trifecta_client_fixture_directory::BuildError
 impl core::fmt::Debug for trifecta_client_fixture_directory::BuildError
 pub fn trifecta_client_fixture_directory::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for trifecta_client_fixture_directory::BuildError
 pub fn trifecta_client_fixture_directory::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for trifecta_client_fixture_directory::BuildError
 impl core::marker::Forget for trifecta_client_fixture_directory::BuildError
 impl core::marker::Freeze for trifecta_client_fixture_directory::BuildError
 impl core::marker::Move for trifecta_client_fixture_directory::BuildError
@@ -23,6 +30,10 @@ pub fn trifecta_client_fixture_directory::BuildError::try_from(U) -> core::resul
 impl<T, U> core::convert::TryInto<U> for trifecta_client_fixture_directory::BuildError where U: core::convert::TryFrom<T>
 pub type trifecta_client_fixture_directory::BuildError::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn trifecta_client_fixture_directory::BuildError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for trifecta_client_fixture_directory::BuildError where T: core::clone::Clone
+pub type trifecta_client_fixture_directory::BuildError::Owned = T
+pub fn trifecta_client_fixture_directory::BuildError::clone_into(&self, &mut T)
+pub fn trifecta_client_fixture_directory::BuildError::to_owned(&self) -> T
 impl<T> alloc::string::ToString for trifecta_client_fixture_directory::BuildError where T: core::fmt::Display + ?core::marker::Sized
 pub fn trifecta_client_fixture_directory::BuildError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for trifecta_client_fixture_directory::BuildError where T: 'static + ?core::marker::Sized
@@ -31,6 +42,8 @@ impl<T> core::borrow::Borrow<T> for trifecta_client_fixture_directory::BuildErro
 pub fn trifecta_client_fixture_directory::BuildError::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for trifecta_client_fixture_directory::BuildError where T: ?core::marker::Sized
 pub fn trifecta_client_fixture_directory::BuildError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for trifecta_client_fixture_directory::BuildError where T: core::clone::Clone
+pub unsafe fn trifecta_client_fixture_directory::BuildError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for trifecta_client_fixture_directory::BuildError
 pub fn trifecta_client_fixture_directory::BuildError::from(T) -> T
 impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::BuildError where T: core::marker::Send + ?core::marker::Sized
@@ -86,7 +99,7 @@ impl trifecta_client::Client for trifecta_client_fixture_directory::FixtureDirec
 pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Error = trifecta_client_fixture_directory::Error
 pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Request = http::request::Request<()>
 pub type trifecta_client_fixture_directory::FixtureDirectoryClient::Response = http::response::Response<bytes::bytes::Bytes>
-pub async fn trifecta_client_fixture_directory::FixtureDirectoryClient::send(&self, http::request::Request<()>) -> core::result::Result<http::response::Response<bytes::bytes::Bytes>, trifecta_client_fixture_directory::Error>
+pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::send(&self, http::request::Request<()>) -> impl core::future::future::Future<Output = core::result::Result<http::response::Response<bytes::bytes::Bytes>, trifecta_client_fixture_directory::Error>> + core::marker::Send
 impl core::marker::Forget for trifecta_client_fixture_directory::FixtureDirectoryClient
 impl !core::marker::Freeze for trifecta_client_fixture_directory::FixtureDirectoryClient
 impl core::marker::Move for trifecta_client_fixture_directory::FixtureDirectoryClient
@@ -115,12 +128,18 @@ pub fn trifecta_client_fixture_directory::FixtureDirectoryClient::from(T) -> T
 impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::FixtureDirectoryClient where T: core::marker::Send + ?core::marker::Sized
 impl<T> trifecta_client::MaybeSync for trifecta_client_fixture_directory::FixtureDirectoryClient where T: core::marker::Sync + ?core::marker::Sized
 pub struct trifecta_client_fixture_directory::RequestedUrl
+impl core::clone::Clone for trifecta_client_fixture_directory::RequestedUrl
+pub fn trifecta_client_fixture_directory::RequestedUrl::clone(&self) -> Self
+impl core::cmp::Eq for trifecta_client_fixture_directory::RequestedUrl
+impl core::cmp::PartialEq for trifecta_client_fixture_directory::RequestedUrl
+pub fn trifecta_client_fixture_directory::RequestedUrl::eq(&self, &Self) -> bool
 impl core::convert::From<&http::uri::Uri> for trifecta_client_fixture_directory::RequestedUrl
 pub fn trifecta_client_fixture_directory::RequestedUrl::from(&http::uri::Uri) -> Self
 impl core::fmt::Debug for trifecta_client_fixture_directory::RequestedUrl
 pub fn trifecta_client_fixture_directory::RequestedUrl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for trifecta_client_fixture_directory::RequestedUrl
 pub fn trifecta_client_fixture_directory::RequestedUrl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for trifecta_client_fixture_directory::RequestedUrl
 impl core::marker::Forget for trifecta_client_fixture_directory::RequestedUrl
 impl core::marker::Freeze for trifecta_client_fixture_directory::RequestedUrl
 impl core::marker::Move for trifecta_client_fixture_directory::RequestedUrl
@@ -138,6 +157,10 @@ pub fn trifecta_client_fixture_directory::RequestedUrl::try_from(U) -> core::res
 impl<T, U> core::convert::TryInto<U> for trifecta_client_fixture_directory::RequestedUrl where U: core::convert::TryFrom<T>
 pub type trifecta_client_fixture_directory::RequestedUrl::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn trifecta_client_fixture_directory::RequestedUrl::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for trifecta_client_fixture_directory::RequestedUrl where T: core::clone::Clone
+pub type trifecta_client_fixture_directory::RequestedUrl::Owned = T
+pub fn trifecta_client_fixture_directory::RequestedUrl::clone_into(&self, &mut T)
+pub fn trifecta_client_fixture_directory::RequestedUrl::to_owned(&self) -> T
 impl<T> alloc::string::ToString for trifecta_client_fixture_directory::RequestedUrl where T: core::fmt::Display + ?core::marker::Sized
 pub fn trifecta_client_fixture_directory::RequestedUrl::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for trifecta_client_fixture_directory::RequestedUrl where T: 'static + ?core::marker::Sized
@@ -146,6 +169,8 @@ impl<T> core::borrow::Borrow<T> for trifecta_client_fixture_directory::Requested
 pub fn trifecta_client_fixture_directory::RequestedUrl::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for trifecta_client_fixture_directory::RequestedUrl where T: ?core::marker::Sized
 pub fn trifecta_client_fixture_directory::RequestedUrl::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for trifecta_client_fixture_directory::RequestedUrl where T: core::clone::Clone
+pub unsafe fn trifecta_client_fixture_directory::RequestedUrl::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for trifecta_client_fixture_directory::RequestedUrl
 pub fn trifecta_client_fixture_directory::RequestedUrl::from(T) -> T
 impl<T> trifecta_client::MaybeSend for trifecta_client_fixture_directory::RequestedUrl where T: core::marker::Send + ?core::marker::Sized

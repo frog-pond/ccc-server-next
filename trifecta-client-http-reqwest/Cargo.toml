@@ -13,6 +13,7 @@ workspace = true
 bytes.workspace = true
 http.workspace = true
 reqwest.workspace = true
+tokio.workspace = true
 trifecta-client = { path = "../trifecta-client" }
 
 [dev-dependencies]

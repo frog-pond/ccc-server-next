@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.metadata.wasm]
-exclude = ["ccc-native", "e2e", "trifecta-client-http-reqwest"]
+exclude = ["ccc-native", "e2e", "trifecta-client-fixture-directory", "trifecta-client-http-reqwest"]
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

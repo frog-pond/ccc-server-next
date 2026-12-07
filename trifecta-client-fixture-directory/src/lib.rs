@@ -6,7 +6,11 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
-use core::{error::Error as StdError, fmt};
+use core::{
+	error::Error as StdError,
+	fmt,
+	future::{ready, Future},
+};
 use std::{
 	collections::HashMap,
 	fs, io,
@@ -21,7 +25,8 @@ use trifecta_client::Client;
 /// Serves HTTP GETs with a 200 response backed by the file for the full URI.
 ///
 /// File reads block and are intended for native tests. The directory and its
-/// contents, including symbolic links, must be trusted test data.
+/// contents, including symbolic links, must be trusted test data. Sending a
+/// request reads the file before returning the ready future.
 pub struct FixtureDirectoryClient {
 	directory: PathBuf,
 	fixtures: HashMap<Uri, PathBuf>,
@@ -39,29 +44,34 @@ impl fmt::Debug for FixtureDirectoryClient {
 impl FixtureDirectoryClient {
 	/// Sets up the fixture lookup table and an empty request log.
 	///
-	/// The last entry for a URI is used if it appears more than once.
+	/// Each full URI must occur at most once.
 	///
 	/// # Errors
 	///
 	/// Returns [`BuildError::InvalidPath`] if a path has no filename, is rooted or
-	/// prefixed, or contains a parent component.
+	/// prefixed, or contains a parent component. Returns [`BuildError::DuplicateUrl`]
+	/// if the table contains the same full URI twice.
 	pub fn new(
 		directory: PathBuf,
 		fixtures: impl IntoIterator<Item = (Uri, PathBuf)>,
 	) -> Result<Self, BuildError> {
-		let fixtures = fixtures
-			.into_iter()
-			.map(|(url, path)| {
-				if valid_fixture_path(&path) {
-					Ok((url, path))
-				} else {
-					Err(BuildError::InvalidPath(path))
+		let mut table = HashMap::new();
+		for (url, path) in fixtures {
+			if !valid_fixture_path(&path) {
+				return Err(BuildError::InvalidPath(path));
+			}
+			match table.entry(url) {
+				std::collections::hash_map::Entry::Vacant(entry) => {
+					entry.insert(path);
 				}
-			})
-			.collect::<Result<_, _>>()?;
+				std::collections::hash_map::Entry::Occupied(entry) => {
+					return Err(BuildError::DuplicateUrl(RequestedUrl::from(entry.key())));
+				}
+			}
+		}
 		Ok(Self {
 			directory,
-			fixtures,
+			fixtures: table,
 			requests: Mutex::new(Vec::new()),
 		})
 	}
@@ -69,6 +79,14 @@ impl FixtureDirectoryClient {
 	/// Returns a snapshot of the original requests, including rejected requests.
 	pub fn requests(&self) -> Vec<Request<()>> {
 		self.request_log().clone()
+	}
+
+	fn serve(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
+		let fixture = self.fixture(&request);
+		self.request_log().push(request);
+		let path = self.directory.join(fixture?);
+		let bytes = fs::read(&path).map_err(|source| Error::Read { path, source })?;
+		Ok(Response::new(Bytes::from(bytes)))
 	}
 
 	fn fixture(&self, request: &Request<()>) -> Result<&PathBuf, Error> {
@@ -99,17 +117,16 @@ impl Client for FixtureDirectoryClient {
 	type Response = Response<Bytes>;
 	type Error = Error;
 
-	async fn send(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
-		let fixture = self.fixture(&request);
-		self.request_log().push(request);
-		let path = self.directory.join(fixture?);
-		let bytes = fs::read(&path).map_err(|source| Error::Read { path, source })?;
-		Ok(Response::new(Bytes::from(bytes)))
+	fn send(
+		&self,
+		request: Request<()>,
+	) -> impl Future<Output = Result<Response<Bytes>, Error>> + Send {
+		ready(self.serve(request))
 	}
 }
 
 /// A request URL reduced to its scheme, host, and path for error reporting.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestedUrl {
 	scheme: Option<Scheme>,
 	host: Option<String>,
@@ -139,16 +156,19 @@ impl fmt::Display for RequestedUrl {
 }
 
 /// Why a fixture directory client could not be configured.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BuildError {
 	/// The supplied path is invalid for a fixture relative to the directory.
 	InvalidPath(PathBuf),
+	/// A full URI occurs more than once. The diagnostic omits its query.
+	DuplicateUrl(RequestedUrl),
 }
 
 impl fmt::Display for BuildError {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			Self::InvalidPath(path) => write!(formatter, "invalid fixture path {}", path.display()),
+			Self::DuplicateUrl(url) => write!(formatter, "duplicate fixture URL {url}"),
 		}
 	}
 }
@@ -189,3 +209,6 @@ impl StdError for Error {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

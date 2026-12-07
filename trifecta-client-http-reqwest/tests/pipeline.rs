@@ -29,9 +29,7 @@ use trifecta::{
 	uncached::Pipeline,
 };
 use trifecta_client::Client;
-use trifecta_client_fixture_directory::{
-	BuildError as FixtureBuildError, Error as FixtureError, FixtureDirectoryClient,
-};
+use trifecta_client_fixture_directory::FixtureDirectoryClient;
 use trifecta_client_http_reqwest::{Error as HttpError, ReqwestClient};
 
 const FIXTURE: &str = "generated/carleton-sumo.json";
@@ -109,8 +107,11 @@ impl Client for Memory {
 	type Response = Response<Bytes>;
 	type Error = Infallible;
 
-	async fn send(&self, _: Request<()>) -> Result<Self::Response, Infallible> {
-		Ok(Response::new(Bytes::from_static(BODY)))
+	fn send(
+		&self,
+		_: Request<()>,
+	) -> impl std::future::Future<Output = Result<Self::Response, Infallible>> + Send {
+		std::future::ready(Ok(Response::new(Bytes::from_static(BODY))))
 	}
 }
 
@@ -136,6 +137,10 @@ async fn serve_one(listener: TcpListener, status: &str, headers: &str, body: &[u
 	serve_response(listener, head.as_bytes(), body).await;
 }
 
+#[expect(
+	clippy::cognitive_complexity,
+	reason = "Keep the single request and its response together in the loopback server"
+)]
 async fn serve_response(listener: TcpListener, head: &[u8], body: &[u8]) {
 	let (stream, _) = listener.accept().await.expect("loopback client");
 	let mut stream = BufReader::new(stream);
@@ -161,6 +166,10 @@ async fn serve_response(listener: TcpListener, head: &[u8], body: &[u8]) {
 }
 
 #[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "Keep all three transports and the fixture snapshot in the same comparison"
+)]
 async fn one_pipeline_works_with_memory_directory_and_reqwest() {
 	let listener = TcpListener::bind("127.0.0.1:0")
 		.await
@@ -250,73 +259,8 @@ async fn returns_a_redirect_without_following_it() {
 	);
 }
 
-#[tokio::test]
-async fn fixture_lookup_and_request_log_keep_the_query() {
-	let uri: Uri = "https://example.invalid/fixture?secret=unlisted"
-		.parse()
-		.expect("URI");
-	let registered: Uri = "https://example.invalid/fixture?version=1"
-		.parse()
-		.expect("URI");
-	let directory = fixture_directory();
-	let client = FixtureDirectoryClient::new(directory, [(registered, PathBuf::from(FIXTURE))])
-		.expect("fixture client");
-	let get = Request::get(uri.clone()).body(()).expect("request");
-	let error = client.send(get).await.expect_err("query did not match");
-	assert!(matches!(error, FixtureError::UnlistedUrl(_)));
-	assert_eq!(
-		error.to_string(),
-		"no fixture for https://example.invalid/fixture"
-	);
-	assert!(!format!("{error:?}").contains("unlisted"));
-
-	let post = Request::post(uri.clone()).body(()).expect("request");
-	let error = client.send(post).await.expect_err("method rejected");
-	assert!(matches!(error, FixtureError::Method(http::Method::POST)));
-	let requests = client.requests();
-	assert_eq!(
-		requests.iter().map(Request::uri).collect::<Vec<_>>(),
-		[&uri, &uri]
-	);
-}
-
 fn fixture_directory() -> PathBuf {
 	Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server")
-}
-
-#[test]
-fn fixture_paths_require_a_relative_file_without_parent_components() {
-	let directory = fixture_directory();
-	let uri = Uri::from_static("https://example.invalid/fixture");
-	for path in [
-		PathBuf::new(),
-		PathBuf::from("."),
-		directory.join(FIXTURE),
-		PathBuf::from("../outside"),
-		PathBuf::from("generated/../outside"),
-	] {
-		let result = FixtureDirectoryClient::new(directory.clone(), [(uri.clone(), path.clone())]);
-		assert!(matches!(result, Err(FixtureBuildError::InvalidPath(invalid)) if invalid == path));
-	}
-	assert!(
-		FixtureDirectoryClient::new(directory, [(uri, PathBuf::from("./").join(FIXTURE))]).is_ok()
-	);
-}
-
-#[tokio::test]
-async fn missing_fixture_reports_read_error() {
-	let uri = Uri::from_static("https://example.invalid/missing");
-	let directory = fixture_directory();
-	let relative = PathBuf::from("nonexistent-fixture-directory/missing");
-	let client = FixtureDirectoryClient::new(directory.clone(), [(uri.clone(), relative.clone())])
-		.expect("a valid relative path");
-	let request = Request::get(uri).body(()).expect("request");
-	let error = client
-		.send(request)
-		.await
-		.expect_err("fixture file is missing");
-	assert!(matches!(error, FixtureError::Read { path, source }
-		if path == directory.join(relative) && source.kind() == std::io::ErrorKind::NotFound));
 }
 
 #[tokio::test]

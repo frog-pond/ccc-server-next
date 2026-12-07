@@ -7,6 +7,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use core::{error::Error as StdError, fmt, mem};
+use std::io;
 
 use bytes::Bytes;
 use http::{Request, Response};
@@ -14,6 +15,9 @@ use reqwest::{redirect::Policy, ClientBuilder, Proxy};
 use trifecta_client::Client;
 
 /// Sends requests through reqwest with redirects and automatic retries disabled.
+///
+/// Sending requires a Tokio runtime with I/O and time enabled. Polling a send
+/// outside a Tokio runtime returns [`Error::NoRuntime`].
 #[derive(Clone)]
 pub struct ReqwestClient {
 	client: reqwest::Client,
@@ -34,6 +38,11 @@ impl ReqwestClient {
 	/// connection-level tracing, which could include credential headers.
 	/// The entry point passes any proxies explicitly in `proxies`, in
 	/// matching order. Proxy rules previously set on the builder are cleared.
+	///
+	/// By default reqwest trusts the system root certificates. On Linux, the
+	/// root lookup follows `SSL_CERT_FILE` and `SSL_CERT_DIR`. The native
+	/// entry point will pass roots explicitly when it first builds a client
+	/// for a route.
 	///
 	/// # Errors
 	/// Returns [`BuildError`] if reqwest cannot initialize the client.
@@ -61,6 +70,8 @@ impl Client for ReqwestClient {
 	type Error = Error;
 
 	async fn send(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
+		tokio::runtime::Handle::try_current().map_err(|_| Error::NoRuntime)?;
+
 		let request = reqwest::Request::try_from(request.map(|()| Bytes::new()))
 			.map_err(|error| Error::Send(Cause::new(error)))?;
 		let mut response = self
@@ -107,6 +118,8 @@ impl StdError for BuildError {
 /// Every HTTP status is returned to the caller if the response can be read.
 #[derive(Debug)]
 pub enum Error {
+	/// The request was polled outside a Tokio runtime.
+	NoRuntime,
 	/// Reqwest could not prepare or send the request.
 	Send(Cause),
 	/// A response arrived, but reqwest could not read its complete body.
@@ -115,11 +128,12 @@ pub enum Error {
 
 /// A transport failure classification safe to include in diagnostics.
 ///
-/// This retains the error category. Raw reqwest diagnostics and their nested
-/// causes can contain URLs, so neither is retained here.
-#[derive(Debug)]
+/// Retains the transport category and the first I/O error kind in the source
+/// chain. Raw diagnostics can contain URLs and are discarded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cause {
 	kind: CauseKind,
+	io: Option<IoCause>,
 }
 
 /// A transport failure category suitable for structured diagnostics.
@@ -144,6 +158,12 @@ impl Cause {
 		self.kind
 	}
 
+	/// Returns the first I/O error kind in the reqwest source chain, if any.
+	#[must_use]
+	pub fn io_kind(&self) -> Option<io::ErrorKind> {
+		self.io.map(IoCause::kind)
+	}
+
 	fn new(error: reqwest::Error) -> Self {
 		let error = error.without_url();
 		let kind = if error.is_builder() {
@@ -157,7 +177,12 @@ impl Cause {
 		} else {
 			CauseKind::Other
 		};
-		Self { kind }
+		let io = core::iter::successors(error.source(), |&cause| cause.source()).find_map(|cause| {
+			cause
+				.downcast_ref::<io::Error>()
+				.map(|error| IoCause(error.kind()))
+		});
+		Self { kind, io }
 	}
 }
 
@@ -173,11 +198,39 @@ impl fmt::Display for Cause {
 	}
 }
 
-impl StdError for Cause {}
+impl StdError for Cause {
+	fn source(&self) -> Option<&(dyn StdError + 'static)> {
+		self
+			.io
+			.as_ref()
+			.map(|error| error as &(dyn StdError + 'static))
+	}
+}
+
+/// The I/O classification from an HTTP failure, without its original message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IoCause(io::ErrorKind);
+
+impl IoCause {
+	/// Returns the original I/O error kind.
+	#[must_use]
+	pub fn kind(self) -> io::ErrorKind {
+		self.0
+	}
+}
+
+impl fmt::Display for IoCause {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		write!(formatter, "{}", self.0)
+	}
+}
+
+impl StdError for IoCause {}
 
 impl fmt::Display for Error {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
 		formatter.write_str(match self {
+			Self::NoRuntime => "HTTP send requires a Tokio runtime",
 			Self::Send(_) => "HTTP send failed",
 			Self::ReadBody(_) => "HTTP body read failed",
 		})
@@ -187,6 +240,7 @@ impl fmt::Display for Error {
 impl StdError for Error {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
 		match self {
+			Self::NoRuntime => None,
 			Self::Send(cause) | Self::ReadBody(cause) => Some(cause),
 		}
 	}
@@ -194,7 +248,11 @@ impl StdError for Error {
 
 #[cfg(test)]
 mod tests {
-	use std::io;
+	use core::{
+		future::Future,
+		pin::pin,
+		task::{Context, Poll, Waker},
+	};
 
 	use reqwest::dns::{Name, Resolve, Resolving};
 
@@ -206,7 +264,9 @@ mod tests {
 
 	impl Resolve for FailingResolver {
 		fn resolve(&self, _: Name) -> Resolving {
-			Box::pin(async { Err(io::Error::other(SECRET_URL).into()) })
+			Box::pin(core::future::ready(Err(
+				io::Error::new(io::ErrorKind::NotFound, SECRET_URL).into(),
+			)))
 		}
 	}
 
@@ -230,11 +290,35 @@ mod tests {
 		);
 	}
 
+	#[test]
+	fn send_outside_tokio_returns_no_runtime() {
+		let client = ReqwestClient::new(ClientBuilder::new(), []).expect("client");
+		let request = Request::get(SECRET_URL).body(()).expect("request");
+		let mut future = pin!(client.send(request));
+		let mut context = Context::from_waker(Waker::noop());
+		assert!(matches!(
+			future.as_mut().poll(&mut context),
+			Poll::Ready(Err(Error::NoRuntime))
+		));
+	}
+
 	fn assert_safe_chain(error: &Error) {
-		let cause = error.source().expect("sanitized typed cause");
-		assert!(cause.is::<Cause>());
-		assert!(cause.source().is_none());
-		let rendered = format!("{error} {error:?} {cause} {cause:?}");
+		let cause = error
+			.source()
+			.and_then(|error| error.downcast_ref::<Cause>())
+			.expect("sanitized typed cause");
+		assert_eq!(cause.io_kind(), Some(io::ErrorKind::NotFound));
+		let io = cause
+			.source()
+			.and_then(|error| error.downcast_ref::<IoCause>())
+			.expect("sanitized I/O cause");
+		assert_eq!(io.kind(), io::ErrorKind::NotFound);
+		assert!(io.source().is_none());
+		assert_redacted(error, *cause, *io);
+	}
+
+	fn assert_redacted(error: &Error, cause: Cause, io: IoCause) {
+		let rendered = format!("{error} {error:?} {cause} {cause:?} {io} {io:?}");
 		assert!(!rendered.contains(SECRET_URL));
 		assert!(!rendered.contains("fixture-secret"));
 		assert!(!error.to_string().contains(&cause.to_string()));

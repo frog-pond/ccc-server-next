@@ -58,8 +58,7 @@ pub enum ToleratedFailure<E> {
 }
 
 /// Execution facts that accompany a successful value.
-#[derive(Debug)]
-
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Observations {
 	cache_status: CacheStatus,
 }
@@ -73,8 +72,7 @@ impl Observations {
 }
 
 /// The domain value and execution facts from the same invocation.
-#[derive(Debug)]
-
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outcome<T, E> {
 	value: T,
 	observations: Observations,

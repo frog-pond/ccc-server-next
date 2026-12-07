@@ -143,8 +143,15 @@ impl<T> trifecta_client::MaybeSync for trifecta::operation::ToleratedFailure<E> 
 pub struct trifecta::operation::Observations
 impl trifecta::operation::Observations
 pub fn trifecta::operation::Observations::cache_status(&self) -> trifecta::operation::CacheStatus
+impl core::clone::Clone for trifecta::operation::Observations
+pub fn trifecta::operation::Observations::clone(&self) -> Self
+impl core::cmp::Eq for trifecta::operation::Observations
+impl core::cmp::PartialEq for trifecta::operation::Observations
+pub fn trifecta::operation::Observations::eq(&self, &Self) -> bool
 impl core::fmt::Debug for trifecta::operation::Observations
 pub fn trifecta::operation::Observations::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for trifecta::operation::Observations
+impl core::marker::StructuralPartialEq for trifecta::operation::Observations
 impl core::marker::Forget for trifecta::operation::Observations
 impl core::marker::Freeze for trifecta::operation::Observations
 impl core::marker::Move for trifecta::operation::Observations
@@ -162,12 +169,18 @@ pub fn trifecta::operation::Observations::try_from(U) -> core::result::Result<T,
 impl<T, U> core::convert::TryInto<U> for trifecta::operation::Observations where U: core::convert::TryFrom<T>
 pub type trifecta::operation::Observations::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn trifecta::operation::Observations::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for trifecta::operation::Observations where T: core::clone::Clone
+pub type trifecta::operation::Observations::Owned = T
+pub fn trifecta::operation::Observations::clone_into(&self, &mut T)
+pub fn trifecta::operation::Observations::to_owned(&self) -> T
 impl<T> core::any::Any for trifecta::operation::Observations where T: 'static + ?core::marker::Sized
 pub fn trifecta::operation::Observations::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for trifecta::operation::Observations where T: ?core::marker::Sized
 pub fn trifecta::operation::Observations::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for trifecta::operation::Observations where T: ?core::marker::Sized
 pub fn trifecta::operation::Observations::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for trifecta::operation::Observations where T: core::clone::Clone
+pub unsafe fn trifecta::operation::Observations::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for trifecta::operation::Observations
 pub fn trifecta::operation::Observations::from(T) -> T
 impl<T> trifecta_client::MaybeSend for trifecta::operation::Observations where T: core::marker::Send + ?core::marker::Sized
@@ -221,6 +234,12 @@ pub fn trifecta::operation::Outcome<T, E>::map<U>(self, impl core::ops::function
 pub fn trifecta::operation::Outcome<T, E>::observations(&self) -> &trifecta::operation::Observations
 pub fn trifecta::operation::Outcome<T, E>::tolerated_failures(&self) -> &[trifecta::operation::ToleratedFailure<E>]
 pub fn trifecta::operation::Outcome<T, E>::value(&self) -> &T
+impl<T: core::clone::Clone, E: core::clone::Clone> core::clone::Clone for trifecta::operation::Outcome<T, E>
+pub fn trifecta::operation::Outcome<T, E>::clone(&self) -> Self
+impl<T: core::cmp::Eq, E: core::cmp::Eq> core::cmp::Eq for trifecta::operation::Outcome<T, E>
+impl<T: core::cmp::PartialEq, E: core::cmp::PartialEq> core::cmp::PartialEq for trifecta::operation::Outcome<T, E>
+pub fn trifecta::operation::Outcome<T, E>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq, E: core::cmp::PartialEq> core::marker::StructuralPartialEq for trifecta::operation::Outcome<T, E>
 impl<T: core::fmt::Debug, E: core::fmt::Debug> core::fmt::Debug for trifecta::operation::Outcome<T, E>
 pub fn trifecta::operation::Outcome<T, E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T, E> core::marker::Forget for trifecta::operation::Outcome<T, E>
@@ -240,12 +259,18 @@ pub fn trifecta::operation::Outcome<T, E>::try_from(U) -> core::result::Result<T
 impl<T, U> core::convert::TryInto<U> for trifecta::operation::Outcome<T, E> where U: core::convert::TryFrom<T>
 pub type trifecta::operation::Outcome<T, E>::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn trifecta::operation::Outcome<T, E>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for trifecta::operation::Outcome<T, E> where T: core::clone::Clone
+pub type trifecta::operation::Outcome<T, E>::Owned = T
+pub fn trifecta::operation::Outcome<T, E>::clone_into(&self, &mut T)
+pub fn trifecta::operation::Outcome<T, E>::to_owned(&self) -> T
 impl<T> core::any::Any for trifecta::operation::Outcome<T, E> where T: 'static + ?core::marker::Sized
 pub fn trifecta::operation::Outcome<T, E>::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for trifecta::operation::Outcome<T, E> where T: ?core::marker::Sized
 pub fn trifecta::operation::Outcome<T, E>::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for trifecta::operation::Outcome<T, E> where T: ?core::marker::Sized
 pub fn trifecta::operation::Outcome<T, E>::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for trifecta::operation::Outcome<T, E> where T: core::clone::Clone
+pub unsafe fn trifecta::operation::Outcome<T, E>::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for trifecta::operation::Outcome<T, E>
 pub fn trifecta::operation::Outcome<T, E>::from(T) -> T
 impl<T> trifecta_client::MaybeSend for trifecta::operation::Outcome<T, E> where T: core::marker::Send + ?core::marker::Sized

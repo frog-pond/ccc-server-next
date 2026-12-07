@@ -96,8 +96,8 @@ mod tests {
 		type Response = u8;
 		type Error = Infallible;
 
-		async fn send(&self, request: u8) -> Result<u8, Infallible> {
-			Ok(request)
+		fn send(&self, request: u8) -> impl Future<Output = Result<u8, Infallible>> + MaybeSend {
+			core::future::ready(Ok(request))
 		}
 	}
 

@@ -43,8 +43,8 @@ impl Client for NoTransport {
 	type Response = ();
 	type Error = Infallible;
 
-	async fn send(&self, (): ()) -> Result<(), Infallible> {
-		Ok(())
+	fn send(&self, (): ()) -> impl Future<Output = Result<(), Infallible>> + MaybeSend {
+		core::future::ready(Ok(()))
 	}
 }
 
@@ -69,20 +69,20 @@ impl Source<u8, NoTransport> for TestSource {
 	type Response = u8;
 	type Error = StageError;
 
-	async fn fetch(
+	fn fetch(
 		&self,
 		_: &NoTransport,
 		request: &u8,
-	) -> Result<Fetched<u8, StageError>, StageError> {
+	) -> impl Future<Output = Result<Fetched<u8, StageError>, StageError>> + MaybeSend {
 		self.calls.fetch.fetch_add(1, Ordering::Relaxed);
-		match self.result {
+		core::future::ready(match self.result {
 			FetchResult::Success => Ok(Fetched::new(*request)),
 			FetchResult::WithToleratedFailure => Ok(Fetched {
 				response: *request,
 				tolerated: vec![StageError::Optional],
 			}),
 			FetchResult::Failed => Err(StageError::Source),
-		}
+		})
 	}
 }
 
@@ -126,6 +126,10 @@ fn complete<F: Future + MaybeSend>(future: F) -> F::Output {
 }
 
 #[wasm_bindgen_test(unsupported = test)]
+#[expect(
+	clippy::cognitive_complexity,
+	reason = "Both invocations share counters so the test detects extra stage calls across entry points"
+)]
 fn perform_and_bypass_futures_are_maybe_send_and_run_each_stage_once() {
 	let calls = Calls::default();
 	let operation = operation(FetchResult::Success, &calls);
@@ -157,6 +161,10 @@ fn reports_optional_source_failure_with_the_value() {
 }
 
 #[wasm_bindgen_test(unsupported = test)]
+#[expect(
+	clippy::cognitive_complexity,
+	reason = "Check the error and both stage counters for the same failed invocation"
+)]
 fn source_failure_prevents_transform() {
 	let calls = Calls::default();
 	let error =
@@ -206,6 +214,10 @@ impl Selector<u8, u16, StageError> for Pick {
 }
 
 #[wasm_bindgen_test(unsupported = test)]
+#[expect(
+	clippy::cognitive_complexity,
+	reason = "Keep both selected operations in one test of the cloned selector"
+)]
 fn cloned_selector_dispatches_both_entry_points() {
 	let even_calls = Calls::default();
 	let odd_calls = Calls::default();
@@ -217,7 +229,7 @@ fn cloned_selector_dispatches_both_entry_points() {
 	let even = complete(clone.perform(2)).expect("even choice");
 	let odd = complete(operation.perform_bypassing_cache(3)).expect("odd choice");
 	assert_eq!(even.value(), &4);
-	assert!(even.tolerated_failures().is_empty());
+	assert_eq!(even.tolerated_failures(), []);
 	assert_eq!(odd.value(), &6);
 	assert_eq!(odd.observations().cache_status(), CacheStatus::Bypassed);
 	assert!(matches!(
