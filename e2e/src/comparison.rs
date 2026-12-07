@@ -252,9 +252,9 @@ pub(super) enum Side {
 /// Invalid input reported before any HTTP requests are sent.
 #[derive(Debug, Error)]
 pub(super) enum PlanError {
-	#[error("could not decode the route inventory: {0}")]
+	#[error("could not decode the route inventory")]
 	Inventory(#[from] toml::de::Error),
-	#[error("{side} base is not a URL: {source}")]
+	#[error("{side} base is not a URL")]
 	Url { side: Side, source: url::ParseError },
 	#[error("{0} base must be an HTTP or HTTPS URL with a host")]
 	Scheme(Side),
@@ -301,9 +301,7 @@ pub(super) struct Comparison<'a> {
 	reference: Url,
 }
 
-/// A response as compared by this tool. On successful marked routes,
-/// Cache-Control max-age may differ by up to three seconds. Other directives
-/// must still match. On 200 responses with volatile JSON fields, each
+/// A response as compared by this tool. On 200 responses with volatile JSON fields, each
 /// `ETag` is verified against its original bytes. Other tags compare directly.
 #[derive(Debug)]
 struct ResponseSnapshot {
@@ -712,8 +710,11 @@ fn compare_headers(url: &Url, raw: &HeaderMap, check_etag: bool) -> Result<Heade
 	Ok(headers)
 }
 
+/// Maximum difference in Cache-Control max-age for marked 200 responses.
 const MAX_AGE_TOLERANCE_SECONDS: u64 = 3;
 
+/// Compares headers, allowing the marked max-age tolerance while preserving
+/// exact comparison of other directives.
 fn headers_match(
 	candidate: &ResponseSnapshot,
 	reference: &ResponseSnapshot,
@@ -821,7 +822,7 @@ fn normalized_link_target(request: &Url, link: &str) -> Option<String> {
 	if !matches!(rel, "first" | "prev" | "next" | "last") {
 		return None;
 	}
-	let (_, query) = target.split_once('?')?;
+	let query = target.split_once('?').map_or("", |(_, query)| query);
 	let target = request.join(target).ok()?;
 	if target.origin() != request.origin()
 		|| target.path() != request.path()

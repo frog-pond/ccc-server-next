@@ -24,9 +24,9 @@ enum Error {
 	ArgumentEncoding,
 	#[error(transparent)]
 	Plan(#[from] comparison::PlanError),
-	#[error("could not configure HTTP client: {0}")]
+	#[error("could not configure HTTP client")]
 	Client(#[from] reqwest::Error),
-	#[error("could not write comparison output: {0}")]
+	#[error("could not write comparison output")]
 	Output(#[from] io::Error),
 }
 

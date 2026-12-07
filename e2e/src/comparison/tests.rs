@@ -199,6 +199,22 @@ fn compares_links_after_validating_their_request_paths() {
 }
 
 #[test]
+fn compares_first_page_links_without_a_query() {
+	let campus =
+		Url::parse("https://example.org/edu.stolaf/news/mess/wp/v2/posts?page=2").expect("campus URL");
+	let legacy =
+		Url::parse("https://stolaf.example/v1/news/mess/wp/v2/posts?page=2").expect("legacy URL");
+	let campus_link = HeaderValue::from_static("</edu.stolaf/news/mess/wp/v2/posts>; rel=\"first\"");
+	let legacy_link = HeaderValue::from_static("</v1/news/mess/wp/v2/posts>; rel=\"first\"");
+	let first = normalize_link(&campus, &campus_link).expect("campus first Link");
+	assert_eq!(first, "<>; rel=\"first\"");
+	assert_eq!(
+		first,
+		normalize_link(&legacy, &legacy_link).expect("legacy first Link")
+	);
+}
+
+#[test]
 fn only_allows_small_max_age_differences_for_marked_successes() {
 	let inventory = load_inventory().expect("inventory");
 	let marked = inventory
