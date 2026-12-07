@@ -6,32 +6,48 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
-use core::{error::Error as StdError, fmt};
+use core::{error::Error as StdError, fmt, mem};
 
 use bytes::Bytes;
 use http::{Request, Response};
-use reqwest::{redirect::Policy, ClientBuilder};
+use reqwest::{redirect::Policy, ClientBuilder, Proxy};
 use trifecta_client::Client;
 
-/// Sends requests with a reqwest client whose redirect policy is disabled.
-#[allow(dead_code, reason = "Field for the types review draft")]
+/// Sends requests through reqwest with redirects and automatic retries disabled.
 pub struct ReqwestClient {
 	client: reqwest::Client,
 }
 
+impl fmt::Debug for ReqwestClient {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter
+			.debug_struct("ReqwestClient")
+			.finish_non_exhaustive()
+	}
+}
+
 impl ReqwestClient {
-	/// Builds the transport from the entry point's settings with redirects off.
+	/// Builds a transport from the entry point's settings.
 	///
-	/// The redirect policy is set here, overriding any policy in the builder.
+	/// Disables redirects, automatic retries, and system proxy discovery.
+	/// The entry point passes any proxies explicitly in `proxies`, in
+	/// matching order. Proxy rules previously set on the builder are cleared.
 	///
 	/// # Errors
-	///
-	/// Returns [`Error::Send`] if reqwest cannot initialize the client.
-	pub fn new(builder: ClientBuilder) -> Result<Self, Error> {
-		let client = builder
+	/// Returns [`BuildError`] if reqwest cannot initialize the client.
+	pub fn new(
+		builder: ClientBuilder,
+		proxies: impl IntoIterator<Item = Proxy>,
+	) -> Result<Self, BuildError> {
+		let builder = builder
 			.redirect(Policy::none())
+			.retry(reqwest::retry::never())
+			.no_proxy();
+		let client = proxies
+			.into_iter()
+			.fold(builder, ClientBuilder::proxy)
 			.build()
-			.map_err(|error| Error::Send(Cause::new(error)))?;
+			.map_err(|error| BuildError(Cause::new(error)))?;
 		Ok(Self { client })
 	}
 }
@@ -41,13 +57,45 @@ impl Client for ReqwestClient {
 	type Response = Response<Bytes>;
 	type Error = Error;
 
-	#[expect(
-		clippy::todo,
-		unused_variables,
-		reason = "Signature for types review, rubric E3"
-	)]
 	async fn send(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
-		todo!()
+		let request = reqwest::Request::try_from(request.map(|()| Bytes::new()))
+			.map_err(|error| Error::Send(Cause::new(error)))?;
+		let mut response = self
+			.client
+			.execute(request)
+			.await
+			.map_err(|error| Error::Send(Cause::new(error)))?;
+		let status = response.status();
+		let version = response.version();
+		let headers = mem::take(response.headers_mut());
+		let extensions = mem::take(response.extensions_mut());
+		let body = response
+			.bytes()
+			.await
+			.map_err(|error| Error::ReadBody(Cause::new(error)))?;
+
+		let mut response = Response::new(body);
+		*response.status_mut() = status;
+		*response.version_mut() = version;
+		*response.headers_mut() = headers;
+		*response.extensions_mut() = extensions;
+		Ok(response)
+	}
+}
+
+/// Reqwest could not initialize the configured client.
+#[derive(Debug)]
+pub struct BuildError(Cause);
+
+impl fmt::Display for BuildError {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter.write_str("HTTP client setup failed")
+	}
+}
+
+impl StdError for BuildError {
+	fn source(&self) -> Option<&(dyn StdError + 'static)> {
+		Some(&self.0)
 	}
 }
 
@@ -56,73 +104,124 @@ impl Client for ReqwestClient {
 /// Every HTTP status is returned to the caller if the response can be read.
 #[derive(Debug)]
 pub enum Error {
-	/// Reqwest could not initialize the client, prepare the request, or send it.
+	/// Reqwest could not prepare or send the request.
 	Send(Cause),
-	/// A response was received, but reqwest could not read its complete body.
+	/// A response arrived, but reqwest could not read its complete body.
 	ReadBody(Cause),
 }
 
-/// A reqwest error with its request URL removed before it can be reported.
+/// A transport failure classification safe to include in diagnostics.
+///
+/// This retains the error category. Raw reqwest diagnostics and their nested
+/// causes can contain URLs, so neither is retained here.
 #[derive(Debug)]
-pub struct Cause(reqwest::Error);
+pub struct Cause {
+	kind: CauseKind,
+}
+
+#[derive(Debug)]
+enum CauseKind {
+	Setup,
+	Timeout,
+	Connection,
+	Body,
+	Other,
+}
 
 impl Cause {
 	fn new(error: reqwest::Error) -> Self {
-		Self(error.without_url())
+		let error = error.without_url();
+		let kind = if error.is_builder() {
+			CauseKind::Setup
+		} else if error.is_timeout() {
+			CauseKind::Timeout
+		} else if error.is_connect() {
+			CauseKind::Connection
+		} else if error.is_body() || error.is_decode() {
+			CauseKind::Body
+		} else {
+			CauseKind::Other
+		};
+		Self { kind }
 	}
 }
 
+impl fmt::Display for Cause {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter.write_str(match self.kind {
+			CauseKind::Setup => "reqwest could not configure the client or request",
+			CauseKind::Timeout => "reqwest timed out",
+			CauseKind::Connection => "reqwest could not connect",
+			CauseKind::Body => "reqwest could not process the body",
+			CauseKind::Other => "reqwest transport error",
+		})
+	}
+}
+
+impl StdError for Cause {}
+
 impl fmt::Display for Error {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-		match self {
-			Self::Send(cause) => write!(formatter, "HTTP send failed: {}", cause.0),
-			Self::ReadBody(cause) => write!(formatter, "HTTP body read failed: {}", cause.0),
-		}
+		formatter.write_str(match self {
+			Self::Send(_) => "HTTP send failed",
+			Self::ReadBody(_) => "HTTP body read failed",
+		})
 	}
 }
 
 impl StdError for Error {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
 		match self {
-			Self::Send(cause) | Self::ReadBody(cause) => Some(&cause.0),
+			Self::Send(cause) | Self::ReadBody(cause) => Some(cause),
 		}
 	}
 }
 
 #[cfg(test)]
 mod tests {
-	use http::StatusCode;
-	use reqwest::{ResponseBuilderExt, Url};
+	use std::io;
+
+	use reqwest::dns::{Name, Resolve, Resolving};
 
 	use super::*;
 
-	#[test]
-	fn transport_errors_strip_urls_from_formatting_and_cause() {
-		assert_url_redacted(Error::Send);
-		assert_url_redacted(Error::ReadBody);
+	const SECRET_URL: &str = "https://example.invalid/path?key=fixture-secret";
+
+	struct FailingResolver;
+
+	impl Resolve for FailingResolver {
+		fn resolve(&self, _: Name) -> Resolving {
+			Box::pin(async { Err(io::Error::other(SECRET_URL).into()) })
+		}
 	}
 
-	fn assert_url_redacted(wrap: impl FnOnce(Cause) -> Error) {
-		let url = Url::parse("https://example.invalid/test?key=fixture-secret").expect("valid URL");
-		let response: reqwest::Response = Response::builder()
-			.status(StatusCode::BAD_GATEWAY)
-			.url(url.clone())
-			.body(Bytes::new())
-			.expect("valid synthetic response")
-			.into();
-		let raw_error = response
-			.error_for_status()
-			.expect_err("synthetic HTTP error");
-		assert_eq!(raw_error.url(), Some(&url));
+	#[tokio::test]
+	async fn transport_errors_strip_nested_urls_from_formatting_and_cause() {
+		let client = ReqwestClient::new(ClientBuilder::new().dns_resolver(FailingResolver), [])
+			.expect("client with test resolver");
+		let outcome = client.client.get(SECRET_URL).send().await;
+		let raw = outcome.expect_err("resolver refuses to resolve");
+		let raw = raw.without_url();
+		assert!(format!("{raw:?}").contains(SECRET_URL));
 
-		let error = wrap(Cause::new(raw_error));
-		let cause = error
-			.source()
-			.and_then(|source| source.downcast_ref::<reqwest::Error>())
-			.expect("original typed cause");
-		assert_eq!(cause.url(), None);
+		let cause = Cause::new(raw);
+		assert_eq!(cause.to_string(), "reqwest could not connect");
+		assert_safe_chain(&Error::Send(cause));
+		assert_safe_chain(
+			&client
+				.send(Request::get(SECRET_URL).body(()).expect("request"))
+				.await
+				.expect_err("real send wraps the resolver error"),
+		);
+	}
+
+	fn assert_safe_chain(error: &Error) {
+		let cause = error.source().expect("sanitized typed cause");
+		assert!(cause.is::<Cause>());
+		assert!(cause.source().is_none());
 		let rendered = format!("{error} {error:?} {cause} {cause:?}");
-		assert!(!rendered.contains(url.as_str()));
+		assert!(!rendered.contains(SECRET_URL));
 		assert!(!rendered.contains("fixture-secret"));
+		assert!(!error.to_string().contains(&cause.to_string()));
 	}
 }

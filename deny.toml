@@ -13,7 +13,7 @@ deny = [
     { crate = "axum", reason = "Only native server code uses the web framework" },
     { crate = "hyper", wrappers = ["hyper-rustls", "hyper-util", "reqwest"], reason = "Only native code uses this HTTP implementation" },
     { crate = "reqwest", wrappers = ["trifecta-client-http-reqwest"], reason = "Only native code uses this HTTP client" },
-    { crate = "tokio", wrappers = ["h2", "hyper", "hyper-rustls", "hyper-util", "reqwest", "tokio-rustls", "tokio-util", "tower"], reason = "Only native code uses this runtime" },
+    { crate = "tokio", wrappers = ["h2", "hyper", "hyper-rustls", "hyper-util", "reqwest", "tokio-rustls", "tokio-util", "tower", "trifecta-client-http-reqwest"], reason = "Only native code uses this runtime" },
     { crate = "worker", reason = "Only Worker-specific code uses workers-rs" },
     { crate = "worker-sys", reason = "Only Worker-specific code uses the low-level Workers bindings" },
 ]

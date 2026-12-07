@@ -3,29 +3,38 @@
 //! Application setup supplies the client, source and transform. Assembly
 //! checks the interfaces between them before exposing an operation.
 
-use core::error::Error;
+use core::{error::Error, fmt};
 
 use trifecta_client::{Client, MaybeSend, MaybeSync};
 
-use crate::{operation::Operation, source::Source, transform::Transform};
+use crate::{
+	operation::{self, CacheStatus, Operation, Outcome, ToleratedFailure},
+	pipeline::{Run, RunFuture},
+	source::Source,
+	transform::Transform,
+};
 
 /// The client, source, and transform for a pipeline without a cache.
-#[allow(dead_code, reason = "Fields for the types review draft")]
 pub struct Pipeline<C, S, X> {
 	client: C,
 	source: S,
 	transform: X,
 }
 
+impl<C, S, X> fmt::Debug for Pipeline<C, S, X> {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter.debug_struct("Pipeline").finish_non_exhaustive()
+	}
+}
+
 impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 	/// Collects the components for assembly by [`Self::into_operation`].
-	#[expect(
-		clippy::todo,
-		unused_variables,
-		reason = "Signature for types review, rubric E3"
-	)]
 	pub fn new(client: C, source: S, transform: X) -> Self {
-		todo!()
+		Self {
+			client,
+			source,
+			transform,
+		}
 	}
 
 	/// Checks component compatibility and erases the pipeline into an operation.
@@ -94,7 +103,6 @@ impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 	///     Pipeline::new(client, source, transform).into_operation()
 	/// }
 	/// ```
-	#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 	pub fn into_operation<P, T, E>(self) -> Operation<P, T, E>
 	where
 		P: MaybeSend + MaybeSync + 'static,
@@ -103,6 +111,55 @@ impl<C: Client + 'static, S: 'static, X: 'static> Pipeline<C, S, X> {
 		S: Source<P, C>,
 		X: Transform<P, S::Response, T>,
 	{
-		todo!()
+		Operation::new(self)
+	}
+}
+
+impl<C, S, X> Pipeline<C, S, X> {
+	async fn execute<P, T, E>(
+		&self,
+		request: P,
+		cache_status: CacheStatus,
+	) -> Result<Outcome<T, E>, operation::Error<E>>
+	where
+		C: Client,
+		P: MaybeSend + MaybeSync,
+		S: Source<P, C>,
+		X: Transform<P, S::Response, T>,
+		E: From<S::Error> + From<X::Error>,
+	{
+		let fetched = self
+			.source
+			.fetch(&self.client, &request)
+			.await
+			.map_err(|error| operation::Error::Source(error.into()))?;
+		let value = self
+			.transform
+			.transform(&request, &fetched.response)
+			.map_err(|error| operation::Error::Transformation(error.into()))?;
+		let tolerated = fetched
+			.tolerated
+			.into_iter()
+			.map(|error| ToleratedFailure::Source(error.into()))
+			.collect();
+		Ok(Outcome::new(value, cache_status, tolerated))
+	}
+}
+
+impl<C, S, X, P, T, E> Run<P, T, E> for Pipeline<C, S, X>
+where
+	C: Client,
+	P: MaybeSend + MaybeSync + 'static,
+	S: Source<P, C>,
+	X: Transform<P, S::Response, T>,
+	T: 'static,
+	E: From<S::Error> + From<X::Error> + 'static,
+{
+	fn run(&self, request: P) -> RunFuture<'_, T, E> {
+		Box::pin(self.execute(request, CacheStatus::Disabled))
+	}
+
+	fn run_bypassing_cache(&self, request: P) -> RunFuture<'_, T, E> {
+		Box::pin(self.execute(request, CacheStatus::Bypassed))
 	}
 }

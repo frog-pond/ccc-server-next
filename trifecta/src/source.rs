@@ -18,13 +18,11 @@ pub struct Fetched<R, E> {
 
 impl<R, E> Fetched<R, E> {
 	/// Records a fetched response when every required and optional part succeeded.
-	#[expect(
-		clippy::todo,
-		unused_variables,
-		reason = "Signature for types review, rubric E3"
-	)]
 	pub fn new(response: R) -> Self {
-		todo!()
+		Self {
+			response,
+			tolerated: Vec::new(),
+		}
 	}
 }
 

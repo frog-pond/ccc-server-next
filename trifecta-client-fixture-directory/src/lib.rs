@@ -7,21 +7,33 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use core::{error::Error as StdError, fmt};
-use std::{collections::HashMap, io, path::PathBuf, sync::Mutex};
+use std::{
+	collections::HashMap,
+	fs, io,
+	path::{Component, Path, PathBuf},
+	sync::{Mutex, MutexGuard, PoisonError},
+};
 
 use bytes::Bytes;
-use http::{Request, Response, Uri};
+use http::{uri::Scheme, Method, Request, Response, Uri};
 use trifecta_client::Client;
 
-/// Returns HTTP 200 responses backed by files selected by the request URI.
+/// Serves HTTP GETs with a 200 response backed by the file for the full URI.
 ///
 /// File reads block and are intended for native tests. The directory and its
 /// contents, including symbolic links, must be trusted test data.
-#[allow(dead_code, reason = "Fields for the types review draft")]
 pub struct FixtureDirectoryClient {
 	directory: PathBuf,
 	fixtures: HashMap<Uri, PathBuf>,
 	requests: Mutex<Vec<Request<()>>>,
+}
+
+impl fmt::Debug for FixtureDirectoryClient {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter
+			.debug_struct("FixtureDirectoryClient")
+			.finish_non_exhaustive()
+	}
 }
 
 impl FixtureDirectoryClient {
@@ -31,25 +43,55 @@ impl FixtureDirectoryClient {
 	///
 	/// # Errors
 	///
-	/// Returns [`Error::InvalidPath`] if a fixture path is empty, absolute,
-	/// or contains a parent component.
-	#[expect(
-		clippy::todo,
-		unused_variables,
-		reason = "Signature for types review, rubric E3"
-	)]
+	/// Returns [`Error::InvalidPath`] if a path has no filename, is rooted or
+	/// prefixed, or contains a parent component.
 	pub fn new(
 		directory: PathBuf,
 		fixtures: impl IntoIterator<Item = (Uri, PathBuf)>,
 	) -> Result<Self, Error> {
-		todo!()
+		let fixtures = fixtures
+			.into_iter()
+			.map(|(url, path)| {
+				if valid_fixture_path(&path) {
+					Ok((url, path))
+				} else {
+					Err(Error::InvalidPath(path))
+				}
+			})
+			.collect::<Result<_, _>>()?;
+		Ok(Self {
+			directory,
+			fixtures,
+			requests: Mutex::new(Vec::new()),
+		})
 	}
 
-	/// Returns a snapshot of requests received, including unsuccessful lookups.
-	#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
+	/// Returns a snapshot of the original requests, including rejected requests.
 	pub fn requests(&self) -> Vec<Request<()>> {
-		todo!()
+		self.request_log().clone()
 	}
+
+	fn fixture(&self, request: &Request<()>) -> Result<&PathBuf, Error> {
+		if request.method() != Method::GET {
+			return Err(Error::Method(request.method().clone()));
+		}
+		self
+			.fixtures
+			.get(request.uri())
+			.ok_or_else(|| Error::UnlistedUrl(RequestedUrl::from(request.uri())))
+	}
+
+	fn request_log(&self) -> MutexGuard<'_, Vec<Request<()>>> {
+		// A snapshot or append leaves the Vec usable even if a holder panics.
+		self.requests.lock().unwrap_or_else(PoisonError::into_inner)
+	}
+}
+
+fn valid_fixture_path(path: &Path) -> bool {
+	path.file_name().is_some()
+		&& path
+			.components()
+			.all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
 }
 
 impl Client for FixtureDirectoryClient {
@@ -57,23 +99,54 @@ impl Client for FixtureDirectoryClient {
 	type Response = Response<Bytes>;
 	type Error = Error;
 
-	#[expect(
-		clippy::todo,
-		unused_variables,
-		reason = "Signature for types review, rubric E3"
-	)]
 	async fn send(&self, request: Request<()>) -> Result<Response<Bytes>, Error> {
-		todo!()
+		let fixture = self.fixture(&request);
+		self.request_log().push(request);
+		let path = self.directory.join(fixture?);
+		let bytes = fs::read(&path).map_err(|source| Error::Read { path, source })?;
+		Ok(Response::new(Bytes::from(bytes)))
+	}
+}
+
+/// A request URL reduced to its scheme, host, and path for error reporting.
+#[derive(Debug)]
+pub struct RequestedUrl {
+	scheme: Option<Scheme>,
+	host: Option<String>,
+	path: String,
+}
+
+impl From<&Uri> for RequestedUrl {
+	fn from(uri: &Uri) -> Self {
+		Self {
+			scheme: uri.scheme().cloned(),
+			host: uri.host().map(str::to_owned),
+			path: uri.path().to_owned(),
+		}
+	}
+}
+
+impl fmt::Display for RequestedUrl {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		if let Some(scheme) = &self.scheme {
+			write!(formatter, "{scheme}://")?;
+		}
+		if let Some(host) = &self.host {
+			formatter.write_str(host)?;
+		}
+		formatter.write_str(&self.path)
 	}
 }
 
 /// Why a fixture directory could not be configured or serve a request.
 #[derive(Debug)]
 pub enum Error {
-	/// The supplied fixture path is empty, absolute, or contains a parent component.
+	/// The supplied path is invalid for a fixture relative to the directory.
 	InvalidPath(PathBuf),
-	/// The request URI has no entry in the fixture table.
-	UnlistedUrl(Uri),
+	/// A request used a method other than GET.
+	Method(Method),
+	/// The request URI has no table entry. The reported URL excludes its query.
+	UnlistedUrl(RequestedUrl),
 	/// Reading the selected fixture failed.
 	Read {
 		/// The file the client tried to read.
@@ -83,20 +156,22 @@ pub enum Error {
 	},
 }
 
-#[expect(
-	clippy::todo,
-	unused_variables,
-	reason = "Signature for types review, rubric E3"
-)]
 impl fmt::Display for Error {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-		todo!()
+		match self {
+			Self::InvalidPath(path) => write!(formatter, "invalid fixture path {}", path.display()),
+			Self::Method(method) => write!(formatter, "fixture client does not serve {method}"),
+			Self::UnlistedUrl(url) => write!(formatter, "no fixture for {url}"),
+			Self::Read { path, .. } => write!(formatter, "failed to read fixture {}", path.display()),
+		}
 	}
 }
 
-#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 impl StdError for Error {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
-		todo!()
+		match self {
+			Self::Read { source, .. } => Some(source),
+			_ => None,
+		}
 	}
 }

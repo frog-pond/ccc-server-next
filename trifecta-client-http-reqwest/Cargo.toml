@@ -14,3 +14,8 @@ bytes.workspace = true
 http.workspace = true
 reqwest.workspace = true
 trifecta-client = { path = "../trifecta-client" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "net", "time"] }
+trifecta = { path = "../trifecta" }
+trifecta-client-fixture-directory = { path = "../trifecta-client-fixture-directory" }

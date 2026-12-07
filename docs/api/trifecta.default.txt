@@ -153,6 +153,8 @@ pub async fn trifecta::operation::Operation<P, T, E>::perform(&self, P) -> core:
 pub async fn trifecta::operation::Operation<P, T, E>::perform_bypassing_cache(&self, P) -> core::result::Result<trifecta::operation::Outcome<T, E>, trifecta::operation::Error<E>>
 impl<P, T, E> core::clone::Clone for trifecta::operation::Operation<P, T, E>
 pub fn trifecta::operation::Operation<P, T, E>::clone(&self) -> Self
+impl<P, T, E> core::fmt::Debug for trifecta::operation::Operation<P, T, E>
+pub fn trifecta::operation::Operation<P, T, E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<P, T, E> core::marker::Forget for trifecta::operation::Operation<P, T, E>
 impl<P, T, E> core::marker::Freeze for trifecta::operation::Operation<P, T, E> where alloc::rcs::arc::Arc<dyn Run<P, T, E>>: core::marker::Freeze
 impl<P, T, E> core::marker::Move for trifecta::operation::Operation<P, T, E>
@@ -273,6 +275,8 @@ pub struct trifecta::uncached::Pipeline<C, S, X>
 impl<C: trifecta_client::Client + 'static, S: 'static, X: 'static> trifecta::uncached::Pipeline<C, S, X>
 pub fn trifecta::uncached::Pipeline<C, S, X>::into_operation<P, T, E>(self) -> trifecta::operation::Operation<P, T, E> where P: trifecta_client::MaybeSend + trifecta_client::MaybeSync + 'static, T: trifecta_client::MaybeSend + trifecta_client::MaybeSync + 'static, E: core::error::Error + trifecta_client::MaybeSend + trifecta_client::MaybeSync + 'static + core::convert::From<<S as trifecta::source::Source>::Error> + core::convert::From<<X as trifecta::transform::Transform>::Error>, S: trifecta::source::Source<P, C>, X: trifecta::transform::Transform<P, <S as trifecta::source::Source>::Response, T>
 pub fn trifecta::uncached::Pipeline<C, S, X>::new(C, S, X) -> Self
+impl<C, S, X> core::fmt::Debug for trifecta::uncached::Pipeline<C, S, X>
+pub fn trifecta::uncached::Pipeline<C, S, X>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<C, S, X> core::marker::Forget for trifecta::uncached::Pipeline<C, S, X>
 impl<C, S, X> core::marker::Freeze for trifecta::uncached::Pipeline<C, S, X> where C: core::marker::Freeze, S: core::marker::Freeze, X: core::marker::Freeze
 impl<C, S, X> core::marker::Move for trifecta::uncached::Pipeline<C, S, X>

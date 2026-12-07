@@ -1636,6 +1636,7 @@ name = "trifecta"
 version = "0.1.0"
 dependencies = [
  "trifecta-client",
+ "wasm-bindgen-test",
 ]
 
 [[package]]
@@ -1661,7 +1662,10 @@ dependencies = [
  "bytes",
  "http",
  "reqwest",
+ "tokio",
+ "trifecta",
  "trifecta-client",
+ "trifecta-client-fixture-directory",
 ]
 
 [[package]]

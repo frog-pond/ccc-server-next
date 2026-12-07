@@ -11,3 +11,6 @@ workspace = true
 
 [dependencies]
 trifecta-client = { path = "../trifecta-client" }
+
+[dev-dependencies]
+wasm-bindgen-test = "=0.3.77"

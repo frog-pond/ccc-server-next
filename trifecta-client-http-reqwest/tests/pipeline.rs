@@ -1,0 +1,274 @@
+//! Runs the same source and transform against all three HTTP clients.
+
+#![cfg(not(target_arch = "wasm32"))]
+#![expect(
+	clippy::expect_used,
+	reason = "Native integration-test helpers assert setup and protocol success at the failing step"
+)]
+
+use std::{
+	convert::Infallible,
+	error::Error,
+	fmt,
+	path::{Path, PathBuf},
+	time::Duration,
+};
+
+use bytes::Bytes;
+use http::{Request, Response, StatusCode, Uri};
+use tokio::{
+	io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+	net::TcpListener,
+	time::timeout,
+};
+use trifecta::{
+	operation::{Operation, Outcome},
+	source::{Fetched, Source},
+	transform::Transform,
+	uncached::Pipeline,
+};
+use trifecta_client::Client;
+use trifecta_client_fixture_directory::FixtureDirectoryClient;
+use trifecta_client_http_reqwest::ReqwestClient;
+
+const FIXTURE: &str = "generated/carleton-sumo.json";
+const BODY: &[u8] = include_bytes!("../../fixtures/ccc-server/generated/carleton-sumo.json");
+
+#[derive(Debug)]
+enum FetchError<E> {
+	Request(http::Error),
+	Client(E),
+	Status(StatusCode),
+}
+
+impl<E: Error> fmt::Display for FetchError<E> {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			Self::Request(error) => error.fmt(formatter),
+			Self::Client(error) => fmt::Display::fmt(error, formatter),
+			Self::Status(status) => write!(formatter, "unexpected {status}"),
+		}
+	}
+}
+
+impl<E: Error + 'static> Error for FetchError<E> {
+	fn source(&self) -> Option<&(dyn Error + 'static)> {
+		match self {
+			Self::Request(error) => Some(error),
+			Self::Client(error) => Some(error),
+			Self::Status(_) => None,
+		}
+	}
+}
+
+struct Feed;
+
+impl<C> Source<Uri, C> for Feed
+where
+	C: Client<Request = Request<()>, Response = Response<Bytes>>,
+	C::Error: 'static,
+{
+	type Response = Bytes;
+	type Error = FetchError<C::Error>;
+
+	async fn fetch(&self, client: &C, url: &Uri) -> Result<Fetched<Bytes, Self::Error>, Self::Error> {
+		let request = Request::get(url.clone())
+			.body(())
+			.map_err(FetchError::Request)?;
+		let response = client.send(request).await.map_err(FetchError::Client)?;
+		if !response.status().is_success() {
+			return Err(FetchError::Status(response.status()));
+		}
+		Ok(Fetched::new(response.into_body()))
+	}
+}
+
+struct Length;
+
+impl Transform<Uri, Bytes, usize> for Length {
+	type Error = Infallible;
+
+	fn transform(&self, _: &Uri, response: &Bytes) -> Result<usize, Infallible> {
+		Ok(response.len())
+	}
+}
+
+impl<E> From<Infallible> for FetchError<E> {
+	fn from(error: Infallible) -> Self {
+		match error {}
+	}
+}
+
+struct Memory;
+
+impl Client for Memory {
+	type Request = Request<()>;
+	type Response = Response<Bytes>;
+	type Error = Infallible;
+
+	async fn send(&self, _: Request<()>) -> Result<Self::Response, Infallible> {
+		Ok(Response::new(Bytes::from_static(BODY)))
+	}
+}
+
+fn operation<C>(client: C) -> Operation<Uri, usize, FetchError<C::Error>>
+where
+	C: Client<Request = Request<()>, Response = Response<Bytes>> + 'static,
+	C::Error: Send + Sync + 'static,
+{
+	Pipeline::new(client, Feed, Length).into_operation()
+}
+
+fn length<E: Error>(
+	outcome: Result<Outcome<usize, FetchError<E>>, trifecta::operation::Error<FetchError<E>>>,
+) -> usize {
+	*outcome.expect("successful pipeline").value()
+}
+
+async fn serve_one(listener: TcpListener, status: &str, headers: &str, body: &[u8]) {
+	let (stream, _) = listener.accept().await.expect("loopback client");
+	let mut stream = BufReader::new(stream);
+	let mut line = String::new();
+	loop {
+		line.clear();
+		let count = stream.read_line(&mut line).await.expect("request headers");
+		assert_ne!(count, 0, "request ended before blank line");
+		if line == "\r\n" {
+			break;
+		}
+	}
+	let head = format!(
+		"HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{headers}\r\n",
+		body.len()
+	);
+	stream
+		.get_mut()
+		.write_all(head.as_bytes())
+		.await
+		.expect("response headers");
+	stream
+		.get_mut()
+		.write_all(body)
+		.await
+		.expect("response body");
+}
+
+#[tokio::test]
+async fn one_pipeline_works_with_memory_directory_and_reqwest() {
+	let listener = TcpListener::bind("127.0.0.1:0")
+		.await
+		.expect("loopback socket");
+	let url: Uri = format!(
+		"http://{}/fixture?version=1",
+		listener.local_addr().expect("bound socket")
+	)
+	.parse()
+	.expect("loopback URL");
+	let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server");
+	let fixture = FixtureDirectoryClient::new(directory, [(url.clone(), PathBuf::from(FIXTURE))])
+		.expect("fixture client");
+	let native =
+		operation(ReqwestClient::new(reqwest::Client::builder(), []).expect("native client"));
+
+	assert_eq!(
+		length(operation(Memory).perform(url.clone()).await),
+		BODY.len()
+	);
+	assert_eq!(
+		length(operation(fixture).perform(url.clone()).await),
+		BODY.len()
+	);
+	let (outcome, ()) = timeout(Duration::from_secs(10), async {
+		tokio::join!(native.perform(url), serve_one(listener, "200 OK", "", BODY))
+	})
+	.await
+	.expect("loopback exchange completes");
+	assert_eq!(length(outcome), BODY.len());
+}
+
+async fn native_reply(status: &str, headers: &str) -> Response<Bytes> {
+	let listener = TcpListener::bind("127.0.0.1:0")
+		.await
+		.expect("loopback socket");
+	let url = format!("http://{}/", listener.local_addr().expect("bound socket"));
+	let retry = reqwest::retry::for_host("127.0.0.1")
+		.no_budget()
+		.classify_fn(|exchange| {
+			if exchange.status() == Some(StatusCode::SERVICE_UNAVAILABLE) {
+				exchange.retryable()
+			} else {
+				exchange.success()
+			}
+		});
+	let builder = reqwest::Client::builder()
+		.retry(retry)
+		.redirect(reqwest::redirect::Policy::limited(5));
+	let client = ReqwestClient::new(builder, []).expect("native client");
+	let request = Request::get(url).body(()).expect("request");
+	let (reply, ()) = timeout(Duration::from_secs(10), async {
+		tokio::join!(
+			client.send(request),
+			serve_one(listener, status, headers, b"test body")
+		)
+	})
+	.await
+	.expect("loopback exchange completes");
+	reply.expect("returns original HTTP response")
+}
+
+#[tokio::test]
+async fn keeps_503_and_retry_after_without_retrying() {
+	let reply = native_reply("503 Service Unavailable", "Retry-After: 37\r\n").await;
+	assert_eq!(reply.status(), StatusCode::SERVICE_UNAVAILABLE);
+	assert_eq!(
+		reply.headers().get("retry-after").expect("Retry-After"),
+		"37"
+	);
+	assert_eq!(reply.body().as_ref(), b"test body");
+}
+
+#[tokio::test]
+async fn returns_a_redirect_without_following_it() {
+	let reply = native_reply("302 Found", "Location: /same-host\r\n").await;
+	assert_eq!(reply.status(), StatusCode::FOUND);
+	assert_eq!(
+		reply.headers().get("location").expect("Location"),
+		"/same-host"
+	);
+}
+
+#[tokio::test]
+async fn fixture_lookup_and_request_log_keep_the_query() {
+	let uri: Uri = "https://example.invalid/fixture?secret=unlisted"
+		.parse()
+		.expect("URI");
+	let registered: Uri = "https://example.invalid/fixture?version=1"
+		.parse()
+		.expect("URI");
+	let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/ccc-server");
+	let client = FixtureDirectoryClient::new(directory, [(registered, PathBuf::from(FIXTURE))])
+		.expect("fixture client");
+	let get = Request::get(uri.clone()).body(()).expect("request");
+	let error = client.send(get).await.expect_err("query did not match");
+	assert!(matches!(
+		error,
+		trifecta_client_fixture_directory::Error::UnlistedUrl(_)
+	));
+	assert_eq!(
+		error.to_string(),
+		"no fixture for https://example.invalid/fixture"
+	);
+	assert!(!format!("{error:?}").contains("unlisted"));
+
+	let post = Request::post(uri.clone()).body(()).expect("request");
+	let error = client.send(post).await.expect_err("method rejected");
+	assert!(matches!(
+		error,
+		trifecta_client_fixture_directory::Error::Method(http::Method::POST)
+	));
+	let requests = client.requests();
+	assert_eq!(
+		requests.iter().map(Request::uri).collect::<Vec<_>>(),
+		[&uri, &uri]
+	);
+}

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use trifecta_client::{MaybeSend, MaybeSync};
 
-use crate::pipeline::{Run, Selector};
+use crate::pipeline::{Run, RunFuture, Selector};
 
 /// The stage that failed and its cause converted to the application's error.
 #[derive(Debug)]
@@ -19,21 +19,20 @@ pub enum Error<E> {
 	Transformation(E),
 }
 
-#[expect(
-	clippy::todo,
-	unused_variables,
-	reason = "Signatures for types review, rubric E3"
-)]
 impl<E: fmt::Display> fmt::Display for Error<E> {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-		todo!()
+		formatter.write_str(match self {
+			Self::Source(_) => "pipeline source failed",
+			Self::Transformation(_) => "pipeline transform failed",
+		})
 	}
 }
 
-#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 impl<E: StdError + 'static> StdError for Error<E> {
 	fn source(&self) -> Option<&(dyn StdError + 'static)> {
-		todo!()
+		match self {
+			Self::Source(error) | Self::Transformation(error) => Some(error),
+		}
 	}
 }
 
@@ -42,7 +41,7 @@ impl<E: StdError + 'static> StdError for Error<E> {
 pub enum CacheStatus {
 	/// The operation ran a pipeline configured without a cache.
 	Disabled,
-	/// The caller used the entry point that skips the cache.
+	/// The caller used the bypass entry point, even if the pipeline has no cache.
 	Bypassed,
 }
 
@@ -55,7 +54,7 @@ pub enum ToleratedFailure<E> {
 
 /// Execution facts that accompany a successful value.
 #[derive(Debug)]
-#[allow(dead_code, reason = "Fields for the types review draft")]
+
 pub struct Observations {
 	cache_status: CacheStatus,
 }
@@ -63,50 +62,60 @@ pub struct Observations {
 impl Observations {
 	/// Returns how the invocation participated in caching.
 	#[must_use]
-	#[expect(clippy::todo, reason = "Signature for types review, rubric E3")]
 	pub fn cache_status(&self) -> CacheStatus {
-		todo!()
+		self.cache_status
 	}
 }
 
 /// The domain value and execution facts from the same invocation.
 #[derive(Debug)]
-#[allow(dead_code, reason = "Fields for the types review draft")]
+
 pub struct Outcome<T, E> {
 	value: T,
 	observations: Observations,
 	tolerated: Vec<ToleratedFailure<E>>,
 }
 
-#[expect(
-	clippy::todo,
-	unused_variables,
-	reason = "Signatures for types review, rubric E3"
-)]
 impl<T, E> Outcome<T, E> {
+	pub(crate) fn new(
+		value: T,
+		cache_status: CacheStatus,
+		tolerated: Vec<ToleratedFailure<E>>,
+	) -> Self {
+		Self {
+			value,
+			observations: Observations { cache_status },
+			tolerated,
+		}
+	}
+
 	/// Borrows the domain value produced by the pipeline.
 	pub fn value(&self) -> &T {
-		todo!()
+		&self.value
 	}
 
 	/// Borrows the execution facts associated with the value.
 	pub fn observations(&self) -> &Observations {
-		todo!()
+		&self.observations
 	}
 
 	/// Borrows the failures the pipeline recovered from, in encounter order.
 	pub fn tolerated_failures(&self) -> &[ToleratedFailure<E>] {
-		todo!()
+		&self.tolerated
 	}
 
 	/// Returns the value, execution facts, and tolerated failures.
 	pub fn into_parts(self) -> (T, Observations, Vec<ToleratedFailure<E>>) {
-		todo!()
+		(self.value, self.observations, self.tolerated)
 	}
 
 	/// Transforms the value while retaining its execution facts and failures.
 	pub fn map<U>(self, map: impl FnOnce(T) -> U) -> Outcome<U, E> {
-		todo!()
+		Outcome {
+			value: map(self.value),
+			observations: self.observations,
+			tolerated: self.tolerated,
+		}
 	}
 }
 
@@ -118,6 +127,30 @@ pub struct Operation<P, T, E> {
 	run: Arc<dyn Run<P, T, E>>,
 }
 
+impl<P, T, E> fmt::Debug for Operation<P, T, E> {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		formatter.debug_struct("Operation").finish_non_exhaustive()
+	}
+}
+
+impl<P, T, E> Operation<P, T, E> {
+	pub(crate) fn new(run: impl Run<P, T, E> + 'static) -> Self {
+		Self { run: Arc::new(run) }
+	}
+}
+
+struct Selected<S>(S);
+
+impl<P: 'static, T: 'static, E: 'static, S: Selector<P, T, E>> Run<P, T, E> for Selected<S> {
+	fn run(&self, request: P) -> RunFuture<'_, T, E> {
+		self.0.select(&request).run.run(request)
+	}
+
+	fn run_bypassing_cache(&self, request: P) -> RunFuture<'_, T, E> {
+		self.0.select(&request).run.run_bypassing_cache(request)
+	}
+}
+
 impl<P, T, E> Clone for Operation<P, T, E> {
 	fn clone(&self) -> Self {
 		Self {
@@ -126,11 +159,6 @@ impl<P, T, E> Clone for Operation<P, T, E> {
 	}
 }
 
-#[expect(
-	clippy::todo,
-	unused_variables,
-	reason = "Signatures for types review, rubric E3"
-)]
 impl<P, T, E> Operation<P, T, E>
 where
 	P: MaybeSend + MaybeSync + 'static,
@@ -139,7 +167,7 @@ where
 {
 	/// Assembles an operation that delegates to an operation owned by the selector.
 	pub fn from_selector(selector: impl Selector<P, T, E> + 'static) -> Self {
-		todo!()
+		Self::new(Selected(selector))
 	}
 
 	/// Runs the pipeline and returns the value with the facts about its execution.
@@ -150,15 +178,18 @@ where
 	///
 	/// Returns the first terminal source or transform error, with its stage.
 	pub async fn perform(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
-		todo!()
+		self.run.run(request).await
 	}
 
 	/// Runs the source and transform with the bare client, skipping the cache.
+	///
+	/// A successful outcome always reports [`CacheStatus::Bypassed`],
+	/// including for a pipeline configured without a cache.
 	///
 	/// # Errors
 	///
 	/// Returns the first terminal source or transform error, with its stage.
 	pub async fn perform_bypassing_cache(&self, request: P) -> Result<Outcome<T, E>, Error<E>> {
-		todo!()
+		self.run.run_bypassing_cache(request).await
 	}
 }

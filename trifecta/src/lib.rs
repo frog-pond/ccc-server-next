@@ -10,3 +10,6 @@ pub mod pipeline;
 pub mod source;
 pub mod transform;
 pub mod uncached;
+
+#[cfg(test)]
+mod tests;
