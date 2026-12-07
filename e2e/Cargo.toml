@@ -17,3 +17,8 @@ url = { workspace = true }
 bytes = { workspace = true }
 similar = { workspace = true }
 serde_json = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+thiserror = "2"
+ring = "0.17"
+base64 = "0.22"

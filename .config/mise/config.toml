@@ -65,7 +65,7 @@ run = "python3 -m unittest discover -s tools/tests -p 'test_*.py'"
 env = { PYTHONDONTWRITEBYTECODE = "1" }
 
 [tasks.e2e]
-run = "cargo run --bin e2e"
+run = "cargo run --bin e2e --"
 
 [tasks.board]
 description = "Show every issue under the rearchitecture's parent issue and the open pull requests"
