@@ -10,7 +10,8 @@ The repository is being rebuilt. Read this file before changing anything.
 - **Where the work happens:** the `rearchitecture` branch, not `main`. Issue #424 describes the effort and lists its parts.
 - **Removed:** `ccc-server`, `ccc-server-routes`, `ccc-types`, `ccc-upstream-handlers` and `ccc-upstream-proxy`, the previous attempt. They still exist on `main`. Do not bring them back or copy how they were written.
 - **Kept:** `e2e`, which compares this server's responses with a running reference.
-- **Not built yet:** `trifecta` (#425 and its sub-issues describe it; the `trifecta` branch holds an unmerged draft, which is a starting point and not a precedent), the Worker build, cache backends, and tests that compare conversions with the reference's output. If a document or skill mentions one of these, check that it exists before relying on it.
+- **Trifecta:** The core fetches and converts data without a cache. #425 and its sub-issues describe the planned cache.
+- **Not built yet:** the Worker build, cache backends, and tests that compare conversions with the reference's output. If a document or skill mentions one of these, check that it exists before relying on it.
 
 ## The reference implementation
 
@@ -28,7 +29,7 @@ The repository is being rebuilt. Read this file before changing anything.
 - **One place decides whether a cached value is still fresh.** That code does no network or storage access itself. The Docker build and the Worker build each wrap it and do the access it asks for, so the rules are written and tested once.
 - **Libraries are handed what they need.** They do not read the clock, environment variables or global state. The crate with the entry point builds those and passes them in. On Cloudflare, settings and secrets arrive with each request, so setup has to be cheap and repeatable.
 - **Failures are returned, not thrown, across a Durable Object call.** Cloudflare reports every exception that crosses that call as unhandled, and another site being down is routine.
-- **`trifecta` is internal.** It is the crate that runs "fetch, adapt, convert" for one resource. A change to it names the route or build that needs it.
+- **`trifecta` is internal.** It is the crate that runs "fetch, convert" for one resource. A change to it names the route or build that needs it.
 
 ## Rules
 

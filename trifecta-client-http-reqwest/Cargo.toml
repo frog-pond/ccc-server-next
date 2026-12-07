@@ -1,0 +1,22 @@
+[package]
+name = "trifecta-client-http-reqwest"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bytes.workspace = true
+http.workspace = true
+reqwest = { version = "0.13.0", default-features = false, features = ["http2", "rustls"] }
+tokio.workspace = true
+trifecta-client = { path = "../trifecta-client" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "net", "time"] }
+trifecta = { path = "../trifecta" }
+trifecta-client-fixture-directory = { path = "../trifecta-client-fixture-directory" }

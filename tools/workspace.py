@@ -26,6 +26,26 @@ def wasm_exclusions(metadata):
     return metadata["metadata"]["wasm"]["exclude"]
 
 
+def wasm_dependency_errors(metadata):
+    """Find dependencies from shared members to native-only workspace members."""
+    excluded = set(wasm_exclusions(metadata))
+    members = workspace_members(metadata)
+    excluded_paths = {
+        Path(package["manifest_path"]).parent.resolve(): package["name"]
+        for package in members if package["name"] in excluded
+    }
+    errors = set()
+    for package in members:
+        if package["name"] in excluded:
+            continue
+        for dependency in package["dependencies"]:
+            if dependency.get("path"):
+                native = excluded_paths.get(Path(dependency["path"]).resolve())
+                if native:
+                    errors.add(f'{package["name"]} depends on Wasm-excluded member {native}')
+    return sorted(errors)
+
+
 def list_test_names(executable, runner, *flags):
     output = subprocess.check_output(
         [*runner, executable, "--list", *flags], cwd=ROOT, text=True,
@@ -82,6 +102,9 @@ def test_name_differences(host, wasm):
 
 def check_wasm():
     metadata = workspace_metadata()
+    dependency_errors = wasm_dependency_errors(metadata)
+    if dependency_errors:
+        sys.exit("Shared workspace dependency check failed:\n" + "\n".join(dependency_errors))
     excluded = wasm_exclusions(metadata)
     exclusions = [arg for crate in excluded for arg in ("--exclude", crate)]
     target_args = ["--target", WASM_TARGET]

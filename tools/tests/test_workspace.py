@@ -13,6 +13,7 @@ from workspace import (
     ROOT,
     test_listing_errors,
     test_name_differences,
+    wasm_dependency_errors,
     wasm_exclusions,
     workspace_members,
     workspace_metadata,
@@ -158,6 +159,25 @@ class WorkspaceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.metadata = workspace_metadata()
         cls.members = workspace_members(cls.metadata)
+
+    def test_shared_crates_do_not_depend_on_native_workspace_members(self):
+        self.assertEqual(wasm_dependency_errors(self.metadata), [])
+
+    def test_rejects_renamed_native_dependency_even_if_target_specific(self):
+        native = next(package for package in self.members if package["name"] == "ccc-native")
+        shared = {"id": "example", "name": "example", "dependencies": [{
+            "name": "ccc-native", "rename": "native", "kind": "dev",
+            "path": str(Path(native["manifest_path"]).parent),
+            "target": 'cfg(not(target_arch = "wasm32"))',
+        }]}
+        metadata = {
+            **self.metadata,
+            "packages": [native, shared],
+            "workspace_members": [native["id"], shared["id"]],
+        }
+        self.assertEqual(wasm_dependency_errors(metadata), [
+            "example depends on Wasm-excluded member ccc-native",
+        ])
 
     def test_workspace_members_inherit_lints(self):
         for package in self.members:

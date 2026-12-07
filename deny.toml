@@ -1,7 +1,7 @@
 [graph]
-# The native server and e2e executable need a runtime and HTTP client.
+# The native server, e2e executable, and reqwest client need native HTTP dependencies.
 # Check the dependency graph of the shared crates.
-exclude = ["ccc-native", "e2e"]
+exclude = ["ccc-native", "e2e", "trifecta-client-http-reqwest"]
 
 [bans]
 multiple-versions = "allow"
